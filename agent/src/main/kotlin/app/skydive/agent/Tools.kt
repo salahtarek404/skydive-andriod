@@ -378,7 +378,10 @@ class ToolParser(
         findApp(name) ?: run {
             val near = similarApps(name)
             val hint = if (near.isEmpty()) "" else " Close names: ${near.joinToString()}."
-            throw Bad("No single installed app matches “${name.take(MAX_NAME)}”.$hint")
+            throw Bad(
+                "No single installed app matches “${name.take(MAX_NAME)}”.$hint It may be missing or turned off. " +
+                    "Don't look for it on the home screen. If none of the close names is it, finish now and say so.",
+            )
         }
 
     private companion object {
