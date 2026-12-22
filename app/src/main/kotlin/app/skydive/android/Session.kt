@@ -1,5 +1,6 @@
 package app.skydive.android
 
+import android.util.Log
 import app.skydive.agent.AgentBackend
 import app.skydive.agent.AgentLoop
 import app.skydive.agent.ClockTask
@@ -180,7 +181,7 @@ class Session(
                             ToolParser(people(), { AppCatalog.near(apps, it) }) { app ->
                                 AppCatalog.find(apps, app)?.packageName
                             }
-                        val loop = AgentLoop(times.around(backend), connection.phone, user, parser)
+                        val loop = AgentLoop(times.around(backend), connection.phone, user, parser, trace = ::traceStep)
                         loop.run(task).also { if (it.finished) keep(loop.routine()) }
                     }
                 }
@@ -195,6 +196,11 @@ class Session(
             if (routine == null && outcome.finished && lastSteps != null) offerToSave(connection, user, show)
         }
         job?.invokeOnCompletion { microphone.close() }
+    }
+
+    /** Debug builds only: the words on buttons can be private, so a release keeps no record of them. */
+    private fun traceStep(line: String) {
+        if (BuildConfig.DEBUG) Log.d("SkydiveSteps", line)
     }
 
     private fun String.isReport() = length > REPORT_CHARS || '\n' in this

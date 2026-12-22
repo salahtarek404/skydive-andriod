@@ -51,6 +51,8 @@ class AgentLoop(
     private val user: User,
     private val tools: ToolParser,
     private val maxSteps: Int = 60,
+    /** Told each thing the model asked for and what came of it, to find out why a task went wrong. */
+    private val trace: (String) -> Unit = {},
 ) {
     /** [app] is where the results opened. It is null until the next screen is read. */
     private data class Search(
@@ -148,6 +150,14 @@ class AgentLoop(
     private suspend fun runCall(
         call: ToolCall,
         screen: ScreenSnapshot,
+    ): Done {
+        trace(StepLog.asked(call, screen))
+        return carryOut(call, screen).also { trace(StepLog.came(call, it.text)) }
+    }
+
+    private suspend fun carryOut(
+        call: ToolCall,
+        screen: ScreenSnapshot,
     ): Done =
         when (val step = tools.parse(call, screen, picture)) {
             is Step.Invalid -> Done(step.reason, isError = true)
@@ -216,11 +226,15 @@ class AgentLoop(
                             "press_enter" to JsonPrimitive(planned.does == ScriptStep.Does.SEARCH),
                         )
             }
-        return when (val step = tools.parse(ToolCall("step", call.first, JsonObject(call.second)), screen)) {
-            is Step.Act -> act(step, screen)
-            is Step.Invalid -> Done(step.reason, isError = true)
-            else -> Done("That can't be a step.", isError = true)
-        }
+        val asked = ToolCall("step", call.first, JsonObject(call.second))
+        trace(StepLog.asked(asked, screen))
+        val done =
+            when (val step = tools.parse(asked, screen)) {
+                is Step.Act -> act(step, screen)
+                is Step.Invalid -> Done(step.reason, isError = true)
+                else -> Done("That can't be a step.", isError = true)
+            }
+        return done.also { trace(StepLog.came(asked, it.text)) }
     }
 
     /** Ends the task. A success counts only when its proof is really on the screen. */
