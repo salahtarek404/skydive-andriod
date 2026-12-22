@@ -10,6 +10,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class ClockTaskTest {
     private val user =
@@ -41,6 +43,18 @@ class ClockTaskTest {
                 assertFalse(other, unseen.finished)
                 assertEquals(1, tries.size)
             }
+        }
+
+    @Test
+    fun `still finds a timer that a slow phone showed late`() =
+        runTest {
+            val time = TestTimeSource()
+            val phone =
+                FakePhone { _, _ ->
+                    time += 20.seconds
+                    show(APP, button("00:02:32"))
+                }
+            assertTrue(ClockTask(phone.gated, user, time).run(PhoneAction.SetTimer(180)).finished)
         }
 
     @Test

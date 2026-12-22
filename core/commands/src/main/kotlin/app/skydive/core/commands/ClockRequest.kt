@@ -60,8 +60,37 @@ object ClockRequest {
         )
 
     fun parse(task: String): PhoneAction? {
-        val text = task.trim().lowercase().trimEnd('.', '!', '?')
+        val text = plain(task)
         return parseAlarm(text) ?: parseTimer(text)
+    }
+
+    /** An alarm such as "at 7:30" that could be morning or evening, so the owner has to say which. */
+    data class Halfless(
+        val hour: Int,
+        val minute: Int,
+    ) {
+        val question = "$hour:${minute.toString().padStart(2, '0')}, AM or PM?"
+
+        /** The alarm the answer means, or null when it still isn't clear. */
+        fun answered(words: String): PhoneAction? {
+            val said = words.lowercase().replace(".", "")
+            val tokens = said.split(Regex("[^\\p{L}\\p{N}]+")).toSet()
+            // Twelve in the morning or evening means different things to different people.
+            val morning = tokens.any { it == "am" || (it == "morning" && hour != NOON) } || "a m" in said
+            val evening =
+                tokens.any { it == "pm" || (it in later && hour != NOON) } || "p m" in said
+            if (morning == evening) return null
+            return PhoneAction.SetAlarm(hour % NOON + if (evening) NOON else 0, minute)
+        }
+    }
+
+    private val later = setOf("afternoon", "evening")
+
+    fun halfless(task: String): Halfless? {
+        val parts = alarm.matchEntire(plain(task))?.groupValues ?: return null
+        val hour = parts[1].toInt()
+        val minute = parts[2].ifEmpty { "0" }.toInt()
+        return Halfless(hour, minute).takeIf { parts[3].isEmpty() && hour in 1..NOON && minute <= LAST_MINUTE }
     }
 
     /** True when the task is to start a timer, however it is worded. */
@@ -69,6 +98,8 @@ object ClockRequest {
         val words = words(task.lowercase())
         return words.any { it in timerWords } && words.any { it in starts } && words.none { it in changes }
     }
+
+    private fun plain(task: String) = task.trim().lowercase().trimEnd('.', '!', '?')
 
     private fun words(text: String) = text.split(Regex("[^\\p{L}\\p{N}.:]+")).filter { it.isNotEmpty() }
 

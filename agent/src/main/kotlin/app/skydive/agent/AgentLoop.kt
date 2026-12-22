@@ -60,6 +60,7 @@ class AgentLoop(
     private var unproven = 0
     private var newTimer = false
     private var timerSet = false
+    private var accepted = ""
     private val refusals = Refusals()
     private val sentOnce = SentOnce()
     private var resends = 0
@@ -85,7 +86,8 @@ class AgentLoop(
         } catch (stop: Stop) {
             stop.outcome
         } catch (failure: BackendException) {
-            Outcome(false, failure.message)
+            // What the clock already took stays set, so a later failure mustn't read as if it wasn't.
+            Outcome(false, accepted + failure.message)
         } finally {
             withContext(NonCancellable) { session?.endSession() }
         }
@@ -209,7 +211,11 @@ class AgentLoop(
         val done = work(step, screen)
         if (!done.isError) {
             if (step.action is PhoneAction.OpenChat) sentOnce.chat = step.action.contact
-            if (step.action is PhoneAction.SetTimer) timerSet = true
+            if (step.action is PhoneAction.SetTimer) {
+                timerSet = true
+                accepted = "The clock accepted your timer. "
+            }
+            if (step.action is PhoneAction.SetAlarm) accepted = "The clock accepted your alarm. "
             loading = step.search != null || opens(step.action)
             step.search?.let { lastSearch = Search(it.trim().lowercase(), null) }
         }

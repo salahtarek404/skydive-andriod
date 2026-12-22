@@ -6,11 +6,14 @@ import app.skydive.core.model.UiNode
 import app.skydive.core.safety.GatedPhone
 import app.skydive.core.safety.StepResult
 import kotlinx.coroutines.delay
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 /** Sets a timer or an alarm through the clock app's own request, once, without a model or its dials. */
 class ClockTask(
     private val phone: GatedPhone,
     private val user: User,
+    private val clock: TimeSource = TimeSource.Monotonic,
 ) {
     suspend fun run(action: PhoneAction): Outcome {
         user.working(if (action is PhoneAction.SetAlarm) "Setting an alarm" else "Setting a timer")
@@ -20,6 +23,7 @@ class ClockTask(
                 is Reading.Blocked -> return Outcome(false, "I stopped because ${reading.appName} is a protected app.")
                 is Reading.Unavailable -> return Outcome(false, "I can't read this screen.")
             }
+        val asked = clock.markNow()
         val problem =
             when (val result = phone.perform(action, screen).steps.single()) {
                 StepResult.Done -> null
@@ -30,7 +34,7 @@ class ClockTask(
         if (problem != null) return Outcome(false, "I couldn't set it. $problem")
         val name = name(action)
         repeat(LOOKS) {
-            if (shows(action)) return Outcome(true, "Your $name is set.")
+            if (shows(action, asked)) return Outcome(true, "Your $name is set.")
             delay(LOOK_MS)
         }
         return Outcome(false, "The clock accepted your $name, but I can't see it. Please check.")
@@ -45,12 +49,19 @@ class ClockTask(
         return phone.look()
     }
 
-    private suspend fun shows(action: PhoneAction): Boolean {
+    private suspend fun shows(
+        action: PhoneAction,
+        asked: TimeMark,
+    ): Boolean {
         val screen = (phone.look() as? Reading.Screen)?.snapshot ?: return false
         return when (action) {
             // A running timer has already lost a second. The clock's shortcut buttons show the full time.
             is PhoneAction.SetTimer ->
-                Countdown.times(screen.nodes).any { it in action.seconds - LATE until action.seconds }
+                {
+                    // A slow phone takes a while to open the clock, and the timer runs down meanwhile.
+                    val gone = asked.elapsedNow().inWholeSeconds.toInt() + LATE
+                    Countdown.times(screen.nodes).any { it in action.seconds - gone until action.seconds && it > 0 }
+                }
             is PhoneAction.SetAlarm -> screen.nodes.any { shows(it, clockFaces(action)) }
             else -> false
         }

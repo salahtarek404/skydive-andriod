@@ -29,6 +29,28 @@ class ClockRequestTest {
     }
 
     @Test
+    fun `asks which half of the day, and takes only a clear answer`() {
+        val seven = ClockRequest.halfless("Set an alarm for 7:30")!!
+        assertEquals("7:30, AM or PM?", seven.question)
+        for (words in listOf("AM", "a.m.", "A M", "in the morning")) {
+            assertEquals(words, PhoneAction.SetAlarm(7, 30), seven.answered(words))
+        }
+        for (words in listOf("PM", "p.m.", "in the evening")) {
+            assertEquals(words, PhoneAction.SetAlarm(19, 30), seven.answered(words))
+        }
+        for (words in listOf("", "yes", "at night", "am or pm", "(no answer) I didn't hear anything")) {
+            assertNull(words, seven.answered(words))
+        }
+        val twelve = ClockRequest.halfless("set an alarm for 12")!!
+        assertEquals(PhoneAction.SetAlarm(0, 0), twelve.answered("am"))
+        assertEquals(PhoneAction.SetAlarm(12, 0), twelve.answered("pm"))
+        assertNull(twelve.answered("in the evening"))
+        for (clear in listOf("set an alarm for 7 am", "set an alarm for 19:00", "set an alarm for 7:75")) {
+            assertNull(clear, ClockRequest.halfless(clear))
+        }
+    }
+
+    @Test
     fun `reads alarms only when the time is clear`() {
         assertEquals(PhoneAction.SetAlarm(7, 30), ClockRequest.parse("Set an alarm for 7:30 a.m."))
         assertEquals(PhoneAction.SetAlarm(19, 0), ClockRequest.parse("set an alarm at 7 PM"))

@@ -167,11 +167,13 @@ class Session(
             val routine = InstantCommand.names(task).firstNotNullOfOrNull(routines::named)
             val instant = InstantCommand.parse(task)?.takeIf { exact(it, apps) }
             val clock = ClockRequest.parse(task)
+            val halfless = ClockRequest.halfless(task)
             val outcome =
                 when {
                     routine != null -> RoutineTask(connection.phone, user).run(routine)
                     instant != null -> instantly(CommandRunner(connection.phone, apps), instant)
                     clock != null -> timed(ClockTask(connection.phone, user).run(clock), clock)
+                    halfless != null -> alarm(connection, user, halfless)
                     else -> {
                         val parser = ToolParser(people()) { app -> AppCatalog.find(apps, app)?.packageName }
                         val loop = AgentLoop(times.around(backend), connection.phone, user, parser)
@@ -206,6 +208,18 @@ class Session(
         val problem = runner.run(command)
         keep(runner.step?.let(::listOf))
         return Outcome(problem == null, problem ?: "Done.")
+    }
+
+    /** Asks "AM or PM?" itself, which is quicker than the AI and costs nothing. */
+    private suspend fun alarm(
+        connection: Connection,
+        user: VoiceUser,
+        halfless: ClockRequest.Halfless,
+    ): Outcome {
+        val action =
+            halfless.answered(user.ask(halfless.question))
+                ?: return Outcome(false, "I didn't set it. Say the time with AM or PM.")
+        return timed(ClockTask(connection.phone, user).run(action), action)
     }
 
     private fun timed(
