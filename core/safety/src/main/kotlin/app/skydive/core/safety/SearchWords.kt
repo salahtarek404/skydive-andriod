@@ -12,6 +12,7 @@ object SearchWords {
                 "url",
                 "url bar",
                 "address bar",
+                "location bar",
                 "web address",
                 "buscar",
                 "busca",
@@ -26,7 +27,10 @@ object SearchWords {
             ),
         )
 
+    /** True when the element's visible or spoken name says so. Stronger than a developer's id. */
+    fun namedIn(node: UiNode): Boolean = node.labels.any { phrases.findIn(it) != null }
+
     fun matches(node: UiNode): Boolean =
-        node.labels.any { phrases.findIn(it) != null } ||
+        namedIn(node) ||
             (node.childResourceNames + node.resourceName).any { phrases.findIn(Words.ofResource(it)) != null }
 }

@@ -153,9 +153,10 @@ internal class AccessibilityDriver(
             delay(POLL_MS)
             if (!info.refresh()) return null // The app replaced the field, for example with results.
             val shown = if (info.isShowingHintText) "" else info.text?.toString().orEmpty()
-            if (shown == text) return null
+            // Some apps report the placeholder of an empty field as its text.
+            if (shown == text || (text.isEmpty() && shown == info.hintText?.toString())) return null
         }
-        return "The field doesn't show the text."
+        return if (text.isEmpty()) "The field didn't clear." else "The field doesn't show the text."
     }
 
     private fun submit(info: AccessibilityNodeInfo): String? {
@@ -269,6 +270,6 @@ internal class AccessibilityDriver(
         const val TAP_MS = 60L
         const val HOLD_MS = 700L
         const val POLL_MS = 50L
-        const val TYPE_CHECKS = 12
+        const val TYPE_CHECKS = 30
     }
 }
