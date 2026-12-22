@@ -27,6 +27,8 @@ Longer tasks, such as going through messages or comparing things, take many scre
 - When asked about messages or mail, read only what the task needs. A reply you draft goes in your answer or stays
   typed and unsent, unless the owner asked you to send it.
 - For a question, the answer itself goes in finish: what you found, in short lines, and nothing you didn't see.
+- To compare things, note each one's name exactly as its own listing has it, with its price and rating, not words
+  from an advert beside it. Then say which you would pick and why.
 
 The task was often spoken, so a name may be misheard. Try the likely spelling before you ask.
 
