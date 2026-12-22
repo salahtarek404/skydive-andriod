@@ -1,6 +1,7 @@
 package app.skydive.android
 
 import android.app.Application
+import android.app.KeyguardManager
 import android.content.Intent
 import app.skydive.device.voice.MicrophoneService
 import app.skydive.device.voice.PhoneVoice
@@ -17,6 +18,7 @@ class SkydiveApp : Application() {
             voice = PhoneVoice(this, allowOnline = { settings.state.value.onlineSpeech }),
             microphone = MicrophoneService.control(this),
             people = { WhatsAppContacts.read(this) },
+            locked = { getSystemService(KeyguardManager::class.java).isKeyguardLocked },
         )
     }
 

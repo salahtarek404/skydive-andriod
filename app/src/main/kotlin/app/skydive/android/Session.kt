@@ -39,6 +39,7 @@ class Session(
     private val voice: VoiceIo,
     private val microphone: Microphone,
     private val people: suspend () -> People,
+    private val locked: () -> Boolean,
 ) {
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable.asStateFlow()
@@ -106,6 +107,12 @@ class Session(
             val show: suspend (String, PillMode) -> Unit = { words, mode -> connection.pill.show(words, ::stop, mode) }
             val task = text ?: VoiceUser(voice, show, ::log).task() ?: return@start
             log("“$task”")
+            // The lock screen is the owner's to open, and nothing is sent to the AI while it is up.
+            if (locked()) {
+                VoiceUser(voice, show, ::log).say(UNLOCK_FIRST)
+                delay(LAST_WORDS_MS)
+                return@start
+            }
             val times = TaskTimes()
             val user = VoiceUser(times.around(voice), show, ::log, connection.box::ask)
             connection.pill.show("Working on it", ::stop)
@@ -164,6 +171,7 @@ class Session(
     }
 
     private companion object {
+        const val UNLOCK_FIRST = "Unlock your phone first, then ask again."
         const val LAST_WORDS_MS = 2_000L
         const val HOME_CHECKS = 10
         const val HOME_CHECK_MS = 200L

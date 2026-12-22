@@ -32,6 +32,7 @@
     <string name="start_tile">Quick Settings: swipe down twice, tap the pencil or “+”, and drag Skydive into your tiles. Tap it to speak a task, and tap it again to stop.</string>
     <string name="start_assistant">Power button: choose Skydive as your digital assistant app, then set press and hold of the side button to open the assistant. It replaces your current assistant until you change it back.</string>
     <string name="start_open">Choose assistant app</string>
+    <string name="assist_unlock">Unlock your phone first.</string>
     <string name="assist_setup">Finish setting up Skydive first.</string>
 
     <string name="contacts_title">WhatsApp contacts</string>
