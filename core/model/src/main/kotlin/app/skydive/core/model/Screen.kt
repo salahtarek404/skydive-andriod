@@ -43,6 +43,8 @@ data class UiNode(
     val focused: Boolean = false,
     val enabled: Boolean = true,
     val secret: Boolean = false,
+    /** True when the app told the keyboard to show Search as this field's Enter key. */
+    val searchKey: Boolean = false,
 ) {
     /**
      * Everything that tells a person what this element is. A field's own contents are left out:

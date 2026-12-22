@@ -11,6 +11,7 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
+import android.view.inputmethod.EditorInfo
 import app.skydive.core.model.Bounds
 import app.skydive.core.model.Reading
 
@@ -65,8 +66,16 @@ internal class ScreenReader(
         val main = apps.firstOrNull { it.window.isActive } ?: apps.firstOrNull() ?: found.firstOrNull()
         if (main == null) return unavailable("Nothing on the screen can be read.")
         val windows = found.map { RawWindow(it.packageName, it.bounds, LiveNode(it.root)) }
-        val pruned = pruner.prune(++lastId, main.packageName, windows, areas.tap, areas.swipe)
+        val pruned = pruner.prune(++lastId, main.packageName, windows, areas.tap, areas.swipe, searchKeyIn())
         return Result(Reading.Screen(pruned.snapshot), pruned)
+    }
+
+    /** The app that is taking text right now, if it asked for a Search key instead of Enter or Send. */
+    private fun searchKeyIn(): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        val editor = service.inputMethod?.currentInputEditorInfo ?: return null
+        val action = editor.imeOptions and (EditorInfo.IME_MASK_ACTION or EditorInfo.IME_FLAG_NO_ENTER_ACTION)
+        return editor.packageName.takeIf { action == EditorInfo.IME_ACTION_SEARCH }
     }
 
     private fun unavailable(reason: String) = Result(Reading.Unavailable(reason), null)

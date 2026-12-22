@@ -275,6 +275,28 @@ class SafetyGateTest {
     }
 
     @Test
+    fun `enter needs no yes when the app shows a search key, unless the field can send`() {
+        fun page(
+            hint: String,
+            text: String,
+        ) = screen { add(field(hint, text = text).copy(searchKey = true)) }.let {
+            it.copy(
+                nodes =
+                    it.nodes.takeLast(1).map { node ->
+                        node.copy(id = NodeId(it.id, 0))
+                    },
+            )
+        }
+        val nameless = page("", "El Gemeza")
+        assertAllowed(review(PhoneAction.Submit(nameless.nodes[0].id), nameless))
+        val chat = page("Send a message", "Hi")
+        assertAsks(review(PhoneAction.Submit(chat.nodes[0].id), chat))
+        val unknown = screen { field("", text = "Hi there") }
+        val verdict = review(PhoneAction.Submit(unknown.nodes[0].id), unknown)
+        assertTrue("Hi there" in (verdict as Verdict.NeedsConfirmation).request.question)
+    }
+
+    @Test
     fun `gap 2 - a protected app's screen is reduced to its name`() {
         val vault = screen(packageName = "com.x8bit.bitwarden") { text("my secret note") }
         val safe = gate().screen(vault.reading())

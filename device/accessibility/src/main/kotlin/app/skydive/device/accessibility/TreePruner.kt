@@ -64,8 +64,10 @@ class TreePruner(
         windows: List<RawWindow>,
         tapArea: Bounds,
         swipeArea: Bounds,
+        /** The app whose focused field has a Search key on the keyboard, if any. */
+        searchKeyIn: String? = null,
     ): PrunedScreen {
-        val pass = Pass(id)
+        val pass = Pass(id, windows.map { it.packageName == searchKeyIn })
         windows.forEachIndexed { index, window -> pass.walk(window.root, index, window.bounds, null, false, 0) }
         val snapshot =
             ScreenSnapshot(
@@ -82,6 +84,7 @@ class TreePruner(
 
     private inner class Pass(
         private val id: Long,
+        private val searchKeys: List<Boolean>,
     ) {
         val nodes = mutableListOf<UiNode>()
         val sources = mutableListOf<RawNode>()
@@ -156,6 +159,7 @@ class TreePruner(
                 focused = raw.focused,
                 enabled = raw.enabled,
                 secret = secret,
+                searchKey = raw.editable && raw.focused && searchKeys[window],
             )
         }
     }

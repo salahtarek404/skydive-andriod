@@ -39,12 +39,14 @@ class TreePrunerTest {
     private fun prune(
         vararg nodes: Fake,
         max: Int = 220,
+        searchKeyIn: String? = null,
     ) = TreePruner(max).prune(
         5,
         "com.example",
         listOf(RawWindow("com.example", area, Fake(bounds = area, inside = nodes.toList()))),
         area,
         area,
+        searchKeyIn,
     )
 
     @Test
@@ -59,6 +61,20 @@ class TreePrunerTest {
         assertEquals(listOf("Title", ""), screen.nodes.map { it.text })
         assertEquals(listOf(0, 1), screen.nodes.map { it.id.index })
         assertTrue(screen.nodes.all { it.id.screen == 5L })
+    }
+
+    @Test
+    fun `only the focused field of the app that asked for it has a search key`() {
+        val nodes =
+            arrayOf(
+                Fake(editable = true, focused = true),
+                Fake(editable = true),
+                Fake(clickable = true, focused = true),
+            )
+        val keys = { app: String? -> prune(*nodes, searchKeyIn = app).snapshot.nodes.map { it.searchKey } }
+        assertEquals(listOf(true, false, false), keys("com.example"))
+        assertEquals(listOf(false, false, false), keys("com.other"))
+        assertEquals(listOf(false, false, false), keys(null))
     }
 
     @Test

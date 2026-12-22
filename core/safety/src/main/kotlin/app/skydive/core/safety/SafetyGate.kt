@@ -325,8 +325,14 @@ class SafetyGate(
 
     /** Enter is only routine in a search or address box. Anywhere else it can send or submit. */
     private fun submitQuestion(target: UiNode?): String? {
-        val routine = target != null && SearchWords.matches(target) && riskOf(target) == null
-        return if (routine) null else "Press Enter in “${target?.label.orEmpty().take(MAX_NAME)}”?"
+        if (target != null && (target.searchKey || SearchWords.matches(target)) && riskOf(target) == null) return null
+        val name = target?.label.orEmpty()
+        val contents = target?.text.orEmpty()
+        return when {
+            name.isNotEmpty() -> "Press Enter in “${name.take(MAX_NAME)}”?"
+            contents.isNotEmpty() -> "Press Enter after “${contents.take(MAX_NAME)}”? It could send it."
+            else -> "Press Enter in a text field that has no name?"
+        }
     }
 
     /** Up and down swipes scroll. A sideways swipe on an item often deletes, archives or pays. */
