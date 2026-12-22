@@ -43,9 +43,13 @@ class Session(
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable.asStateFlow()
     private var job: Job? = null
+    private var connection: Connection? = null
 
+    /** Takes the bar off the screen at once, then ends the work. */
     fun stop() {
-        job?.cancel()
+        val stopped = job?.takeIf { it.isActive } ?: return
+        stopped.cancel()
+        connection?.let { it.scope.launch { it.pill.hide() } }
     }
 
     fun test(
@@ -126,6 +130,7 @@ class Session(
         work: suspend () -> Unit,
     ) {
         if (job?.isActive == true) return
+        this.connection = connection
         mutable.update { it.copy(running = true) }
         job =
             connection.scope.launch {

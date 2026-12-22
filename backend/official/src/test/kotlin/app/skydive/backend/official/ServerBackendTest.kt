@@ -11,6 +11,8 @@ import app.skydive.proxy.ModelException
 import app.skydive.proxy.Pairing
 import app.skydive.proxy.Sessions
 import app.skydive.proxy.skydive
+import com.sun.net.httpserver.HttpExchange
+import com.sun.net.httpserver.HttpServer
 import io.ktor.server.application.serverConfig
 import io.ktor.server.engine.applicationEnvironment
 import io.ktor.server.engine.embeddedServer
@@ -26,6 +28,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import java.net.InetSocketAddress
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.system.measureTimeMillis
 
 /** Runs the app's side against the real server, over its real encrypted connection. */
 class ServerBackendTest {
@@ -92,6 +98,42 @@ class ServerBackendTest {
             session.endSession()
             assertEquals("That task has ended.", failure { session.step(Observation(emptyList(), "Home")).toList() })
         }
+
+    @Test
+    fun `ending a task doesn't wait for a slow server`() {
+        val release = CountDownLatch(1)
+        val server =
+            MockServer { exchange ->
+                if (exchange.requestMethod == "DELETE") release.await(5, TimeUnit.SECONDS)
+                val body = """{"session":"1"}""".toByteArray()
+                exchange.sendResponseHeaders(200, body.size.toLong())
+                exchange.responseBody.use { it.write(body) }
+            }
+        server.use {
+            runBlocking {
+                val session = ServerBackend(it.link).startSession("Open Maps")
+                val took = measureTimeMillis { session.endSession() }
+                assertTrue("took $took ms", took < 2_000)
+                release.countDown()
+            }
+        }
+    }
+
+    /** A plain local server, for tests of timing. */
+    private class MockServer(
+        handle: (HttpExchange) -> Unit,
+    ) : AutoCloseable {
+        private val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val link: ServerLink
+
+        init {
+            http.createContext("/") { handle(it) }
+            http.start()
+            link = ServerLink("http://127.0.0.1:${http.address.port}", "code", null)
+        }
+
+        override fun close() = http.stop(0)
+    }
 
     @Test
     fun `sends nothing to a server with another certificate`() =

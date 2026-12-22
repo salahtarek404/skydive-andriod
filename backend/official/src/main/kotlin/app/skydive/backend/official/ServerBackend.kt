@@ -6,11 +6,13 @@ import app.skydive.agent.BackendException
 import app.skydive.agent.Observation
 import app.skydive.agent.ToolCall
 import app.skydive.agent.Wire
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import okhttp3.Call
@@ -60,14 +62,34 @@ class ServerBackend(
                 reply.calls.forEach { emit(it) }
             }
 
-        /** The server forgets idle tasks by itself, so a failure here changes nothing. */
-        override suspend fun endSession() {
-            try {
-                send(request(path).delete().build())
-            } catch (_: BackendException) {
-                return
+        /**
+         * Stop must feel immediate, so this waits only a moment. A slow request still goes through by itself,
+         * and the server forgets idle tasks anyway, so a failure here changes nothing.
+         */
+        override suspend fun endSession() =
+            withContext(Dispatchers.IO) {
+                val answered = CompletableDeferred<Unit>()
+                client.newCall(request(path).delete().build()).enqueue(
+                    object : Callback {
+                        override fun onFailure(
+                            call: Call,
+                            e: IOException,
+                        ) {
+                            answered.complete(Unit)
+                        }
+
+                        override fun onResponse(
+                            call: Call,
+                            response: Response,
+                        ) {
+                            response.close()
+                            answered.complete(Unit)
+                        }
+                    },
+                )
+                withTimeoutOrNull(END_WAIT_MS) { answered.await() }
+                Unit
             }
-        }
     }
 
     private fun request(path: String) =
@@ -132,6 +154,7 @@ class ServerBackend(
         }
 
     private companion object {
+        const val END_WAIT_MS = 300L
         val JSON = "application/json".toMediaType()
         val CONNECT: Duration = Duration.ofSeconds(8)
         val ANSWER: Duration = Duration.ofSeconds(90)
