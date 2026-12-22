@@ -13,6 +13,9 @@ interface PhoneDriver {
     /** Returns null on success, [STALE] if the approved element is no longer there, or what went wrong. */
     suspend fun perform(approval: Approval): String?
 
+    /** A picture of the whole screen, or null when Android gives none. Only [GatedPhone] may ask for it. */
+    suspend fun capture(): Picture? = null
+
     /** Waits until the screen stops changing after an action. */
     suspend fun settle()
 
@@ -20,6 +23,13 @@ interface PhoneDriver {
         const val STALE = "The element changed just now."
     }
 }
+
+/** A JPEG of the screen. [width] and [height] are the screen's own size, whatever size the JPEG is. */
+class Picture(
+    val jpeg: ByteArray,
+    val width: Int,
+    val height: Int,
+)
 
 sealed interface StepResult {
     data object Done : StepResult
@@ -55,6 +65,27 @@ class GatedPhone(
     private val turn = Mutex()
 
     suspend fun look(): Reading = turn.withLock { read() }
+
+    /**
+     * A picture of the screen last [seen], for apps that give no words to read. None is taken of a protected app,
+     * of a screen with a private field, or of the system's own pages such as notifications and the lock screen,
+     * and one is thrown away if the screen changed to any of those while it was taken.
+     */
+    suspend fun picture(seen: ScreenSnapshot): Picture? =
+        turn.withLock {
+            if (!mayShow(read(), seen)) return@withLock null
+            driver.capture()?.takeIf { mayShow(read(), seen) }
+        }
+
+    private fun mayShow(
+        reading: Reading,
+        seen: ScreenSnapshot,
+    ): Boolean {
+        val now = (reading as? Reading.Screen)?.snapshot ?: return false
+        return now.packageName == seen.packageName &&
+            now.packageName != SYSTEM_UI &&
+            now.nodes.none { it.secret }
+    }
 
     /** Runs actions chosen from [seen] until one of them changes the screen or can't finish. */
     suspend fun perform(
@@ -107,6 +138,10 @@ class GatedPhone(
                     else -> StepResult.Failed(problem)
                 }
         }
+
+    private companion object {
+        const val SYSTEM_UI = "com.android.systemui"
+    }
 
     private fun changed(
         before: Reading,

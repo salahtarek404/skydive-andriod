@@ -13,6 +13,7 @@ import app.skydive.core.safety.Approval
 import app.skydive.core.safety.BlockedApps
 import app.skydive.core.safety.GatedPhone
 import app.skydive.core.safety.PhoneDriver
+import app.skydive.core.safety.Picture
 import app.skydive.core.safety.SafetyGate
 
 const val HOME = "com.example.launcher"
@@ -64,6 +65,8 @@ class FakePhone(
         if (action == PhoneAction.Global(GlobalKey.HOME)) show(HOME, button("Apps")) else react(action, target)
         return null
     }
+
+    override suspend fun capture() = Picture(ByteArray(1), full.width, full.height)
 
     override suspend fun settle() = Unit
 

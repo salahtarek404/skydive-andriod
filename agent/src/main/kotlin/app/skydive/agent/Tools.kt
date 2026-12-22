@@ -3,10 +3,12 @@ package app.skydive.agent
 import app.skydive.agent.Shortcuts.SearchIn
 import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
+import app.skydive.core.model.Point
 import app.skydive.core.model.ScreenSnapshot
 import app.skydive.core.model.ScrollDirection
 import app.skydive.core.model.SettingsPage
 import app.skydive.core.model.UiNode
+import app.skydive.core.safety.Picture
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -63,6 +65,13 @@ object Tools {
     val all: List<Tool> =
         listOf(
             tool("tap_node", "Tap an element.", "node" to integer(NODE)),
+            tool(
+                "tap_point",
+                "Tap a spot in the picture of the screen. Only when a picture was sent and no listed element fits. " +
+                    "The owner is asked first.",
+                "x" to integer("Across the picture, from 0 at the left to 1000 at the right."),
+                "y" to integer("Down the picture, from 0 at the top to 1000 at the bottom."),
+            ),
             tool("long_press_node", "Press and hold an element.", "node" to integer(NODE)),
             tool(
                 "type_text",
@@ -182,9 +191,10 @@ class ToolParser(
     fun parse(
         call: ToolCall,
         screen: ScreenSnapshot,
+        picture: Picture? = null,
     ): Step =
         try {
-            read(call, screen)
+            if (call.name == "tap_point") tapPoint(call, picture) else read(call, screen)
         } catch (bad: Bad) {
             Step.Invalid(bad.message)
         }
@@ -221,6 +231,17 @@ class ToolParser(
             "finish" -> Step.Finish(text(call, "summary"), flag(call, "worked"), optional(call, "evidence"))
             else -> throw Bad("There is no tool called ${call.name.take(MAX_NAME)}.")
         }
+
+    private fun tapPoint(
+        call: ToolCall,
+        picture: Picture?,
+    ): Step {
+        if (picture == null) throw Bad("No picture was sent for this screen. Use the listed elements.")
+        val x = number(call, "x")
+        val y = number(call, "y")
+        if (x !in 0..SCALE || y !in 0..SCALE) throw Bad("x and y go from 0 to $SCALE.")
+        return Step.Act(PhoneAction.TapPoint(Point(x * picture.width / SCALE, y * picture.height / SCALE)))
+    }
 
     private fun node(
         call: ToolCall,
@@ -296,6 +317,7 @@ class ToolParser(
         const val BY_HAND =
             "To look by hand, open WhatsApp, go back until the list of chats shows, tap its search box, type only " +
                 "the name without Enter, and tap the person in the results."
+        const val SCALE = 1000
         const val MINUTE = 60
         const val DAY_MINUTES = 24 * 60
     }

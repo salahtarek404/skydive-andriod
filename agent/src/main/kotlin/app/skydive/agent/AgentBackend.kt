@@ -24,6 +24,8 @@ data class ToolResult(
 data class Observation(
     val results: List<ToolResult>,
     val screen: String,
+    /** A JPEG of the screen in Base64, sent only when the screen has next to no words. */
+    val picture: String? = null,
 )
 
 /** A model provider. The agent loop knows nothing else about it. */

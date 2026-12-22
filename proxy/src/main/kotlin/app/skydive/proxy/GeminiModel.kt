@@ -191,7 +191,7 @@ class GeminiModel(
                     add(user(turn.results, null, index == 0))
                     add(turn.answerFor(model))
                 }
-                add(user(observation.results, observation.screen, history.isEmpty()))
+                add(user(observation.results, observation.screen, history.isEmpty(), observation.picture))
             }
             putJsonArray("tools") { addJsonObject { put("functionDeclarations", tools) } }
             putJsonObject("toolConfig") { putJsonObject("functionCallingConfig") { put("mode", "VALIDATED") } }
@@ -207,19 +207,25 @@ class GeminiModel(
             results: List<ToolResult>,
             screen: String?,
             first: Boolean,
+            picture: String? = null,
         ) = buildJsonObject {
             put("role", "user")
             putJsonArray("parts") {
                 if (results.isEmpty()) {
                     val start = if (first) "The owner's task: $task" else Prompt.NUDGE
                     addJsonObject { put("text", if (screen == null) start else "$start\n\n$screen") }
+                    picture?.let { add(inline(it)) }
                 }
                 results.forEachIndexed { index, result ->
                     // Words next to the results would start a new turn, so the screen travels inside the last one.
                     addJsonObject {
                         put(
                             "functionResponse",
-                            response(result, screen.takeIf { index == results.lastIndex }),
+                            response(
+                                result,
+                                screen.takeIf { index == results.lastIndex },
+                                picture.takeIf { index == results.lastIndex },
+                            ),
                         )
                     }
                 }
@@ -229,6 +235,7 @@ class GeminiModel(
         private fun response(
             result: ToolResult,
             screen: String?,
+            picture: String?,
         ) = buildJsonObject {
             val call = asked[result.callId]
             put("name", call?.name.orEmpty())
@@ -237,7 +244,17 @@ class GeminiModel(
                 put(if (result.isError) "error" else "output", result.text)
                 if (screen != null) put("screen", screen)
             }
+            // A picture that belongs to a result travels inside it.
+            picture?.let { putJsonArray("parts") { add(inline(it)) } }
         }
+
+        private fun inline(jpeg: String) =
+            buildJsonObject {
+                putJsonObject("inlineData") {
+                    put("mimeType", "image/jpeg")
+                    put("data", jpeg)
+                }
+            }
 
         private fun read(content: JsonObject?): Wire.Reply {
             val parts = content.list("parts").filterIsInstance<JsonObject>()

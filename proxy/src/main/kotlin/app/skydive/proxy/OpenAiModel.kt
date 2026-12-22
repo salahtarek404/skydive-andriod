@@ -73,12 +73,23 @@ class OpenAiModel(
     ) : Conversation {
         private val history = mutableListOf<Turn>()
 
+        // Not every model can look at pictures. One that refuses isn't sent another.
+        private var blind = false
+
         override suspend fun step(observation: Observation): Answer {
             var tokens = 0L
             val deadline = now() + STEP_MS
             repeat(TRIES) {
                 val newest = newest(observation)
-                val response = ask(body(newest), deadline)
+                val picture = observation.picture.takeUnless { blind }
+                val response =
+                    try {
+                        ask(body(newest + listOfNotNull(picture?.let(::look))), deadline)
+                    } catch (refused: ModelException) {
+                        if (picture == null || refused.message != explain(BAD_REQUEST)) throw refused
+                        blind = true
+                        ask(body(newest), deadline)
+                    }
                 tokens += cost(response["usage"] as? JsonObject)
                 val choice = response.list("choices").firstOrNull() as? JsonObject
                 stopProblem(choice.text("finish_reason"))?.let { throw ModelException(it) }
@@ -233,6 +244,7 @@ class OpenAiModel(
         val THIS_COMPUTER = setOf("localhost", "127.0.0.1", "[::1]")
         const val TRIES = 2
         const val OK = 200
+        const val BAD_REQUEST = 400
         const val BUSY = 429
         const val STEP_MS = 45_000L
         const val SHORTEST_MS = 5_000L
@@ -264,6 +276,22 @@ class OpenAiModel(
             put("role", role)
             put("content", content)
         }
+
+        /** Results can't carry pictures here, so it follows them as words of its own. */
+        fun look(jpeg: String) =
+            buildJsonObject {
+                put("role", "user")
+                putJsonArray("content") {
+                    addJsonObject {
+                        put("type", "text")
+                        put("text", "A picture of the same screen.")
+                    }
+                    addJsonObject {
+                        put("type", "image_url")
+                        putJsonObject("image_url") { put("url", "data:image/jpeg;base64,$jpeg") }
+                    }
+                }
+            }
 
         fun tool(
             callId: String,
@@ -314,7 +342,7 @@ class OpenAiModel(
                 401, 403 -> "The server's API key was refused by the AI service."
                 402 -> "The AI service says the account has no credit left."
                 404 -> "The AI service doesn't know that address or model name."
-                400, 422 -> "The AI service rejected the request. Check that the model can use tools."
+                BAD_REQUEST, 422 -> "The AI service rejected the request. Check that the model can use tools."
                 BUSY -> "The AI service's limit is reached. Please try again in a minute."
                 else -> "The AI service had a problem ($status)."
             }

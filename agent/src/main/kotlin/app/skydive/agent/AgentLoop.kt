@@ -6,12 +6,14 @@ import app.skydive.core.model.Reading
 import app.skydive.core.model.ScreenSnapshot
 import app.skydive.core.safety.ConfirmationRequest
 import app.skydive.core.safety.GatedPhone
+import app.skydive.core.safety.Picture
 import app.skydive.core.safety.SearchWords
 import app.skydive.core.safety.StepResult
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
+import java.util.Base64
 
 /** The person using the phone. */
 interface User {
@@ -61,6 +63,7 @@ class AgentLoop(
     private val refusals = Refusals()
     private val sentOnce = SentOnce()
     private var resends = 0
+    private var picture: Picture? = null
     private val done = mutableListOf<RoutineStep>()
     private var unrepeatable = false
 
@@ -98,13 +101,16 @@ class AgentLoop(
         var silent = 0
         repeat(maxSteps) {
             user.working("Thinking")
-            val calls = session.step(Observation(results, ScreenPrompt.of(screen))).toList()
+            picture = if (wordless(screen)) phone.picture(screen) else null
+            val jpeg = picture?.let { Base64.getEncoder().encodeToString(it.jpeg) }
+            val calls = session.step(Observation(results, ScreenPrompt.of(screen), jpeg)).toList()
             if (calls.isEmpty() && ++silent > 1) return Outcome(false, "I stopped, but I can't tell if it worked.")
             results = runCalls(calls, screen)
             val next = if (loading) loaded(screen) else readable()
             loading = false
             lastSearch?.let { if (it.app == null) lastSearch = it.copy(app = next.packageName) }
-            idle = if (next.layout == screen.layout) idle + 1 else 0
+            // A game can change completely without its list of elements changing.
+            idle = if (calls.none { it.name == "tap_point" } && next.layout == screen.layout) idle + 1 else 0
             if (idle >= MAX_IDLE) return Outcome(false, "I'm stuck: nothing on the screen is changing.")
             screen = next
         }
@@ -138,7 +144,7 @@ class AgentLoop(
         call: ToolCall,
         screen: ScreenSnapshot,
     ): Done =
-        when (val step = tools.parse(call, screen)) {
+        when (val step = tools.parse(call, screen, picture)) {
             is Step.Invalid -> Done(step.reason, isError = true)
             is Step.Finish -> finish(step, screen)
             is Step.Say -> Done("Said.").also { user.say(step.text) }
@@ -353,6 +359,8 @@ class AgentLoop(
         return last
     }
 
+    private fun wordless(screen: ScreenSnapshot) = screen.nodes.count { it.label.isNotBlank() } < FEW_WORDS
+
     private suspend fun readable(): ScreenSnapshot {
         repeat(LOOKS) {
             when (val reading = phone.look()) {
@@ -372,6 +380,7 @@ class AgentLoop(
         const val NO_ENTER = "Enter doesn't work here. A search shows its results by itself, and a message needs Send."
         const val SENT = "Sent."
         const val SENT_UNSEEN = "I pressed Send once, but I can't see if it went."
+        const val FEW_WORDS = 3
         const val WAIT_MS = 2_000L
         const val LOOKS = 20
         const val LOADS = 6

@@ -14,8 +14,10 @@ import com.anthropic.errors.PermissionDeniedException
 import com.anthropic.errors.RateLimitException
 import com.anthropic.errors.UnauthorizedException
 import com.anthropic.models.beta.AnthropicBeta
+import com.anthropic.models.beta.messages.BetaBase64ImageSource
 import com.anthropic.models.beta.messages.BetaCacheControlEphemeral
 import com.anthropic.models.beta.messages.BetaContentBlockParam
+import com.anthropic.models.beta.messages.BetaImageBlockParam
 import com.anthropic.models.beta.messages.BetaMessage
 import com.anthropic.models.beta.messages.BetaMessageParam
 import com.anthropic.models.beta.messages.BetaOutputConfig
@@ -92,9 +94,23 @@ class ClaudeModel(
                         add(text(Prompt.NUDGE))
                     }
                     add(text(observation.screen))
+                    observation.picture?.let { add(image(it)) }
                 }
             return BetaMessageParam.ofUserOfContentBlockParams(blocks)
         }
+
+        private fun image(jpeg: String) =
+            BetaContentBlockParam.ofImage(
+                BetaImageBlockParam
+                    .builder()
+                    .source(
+                        BetaBase64ImageSource
+                            .builder()
+                            .mediaType(BetaBase64ImageSource.MediaType.IMAGE_JPEG)
+                            .data(jpeg)
+                            .build(),
+                    ).build(),
+            )
 
         private fun text(text: String) = BetaContentBlockParam.ofText(BetaTextBlockParam.builder().text(text).build())
     }

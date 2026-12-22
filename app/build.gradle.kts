@@ -11,8 +11,8 @@ android {
         applicationId = "app.skydive.android"
         minSdk = 30
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.5.0"
+        versionCode = 17
+        versionName = "0.6.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

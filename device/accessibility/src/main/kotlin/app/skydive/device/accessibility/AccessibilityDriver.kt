@@ -25,6 +25,7 @@ import app.skydive.core.model.ScrollDirection
 import app.skydive.core.model.UiNode
 import app.skydive.core.safety.Approval
 import app.skydive.core.safety.PhoneDriver
+import app.skydive.core.safety.Picture
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -60,6 +61,8 @@ internal class AccessibilityDriver(
                 }
             }
         }
+
+    override suspend fun capture(): Picture? = ScreenPhoto.take(service)
 
     override suspend fun settle() {
         while (!fresh.settled(SystemClock.uptimeMillis())) delay(POLL_MS)
