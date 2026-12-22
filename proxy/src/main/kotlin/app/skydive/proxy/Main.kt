@@ -16,7 +16,8 @@ private const val DEFAULT_DAILY_TOKENS = 1_000_000L
 
 /**
  * Settings come from the environment:
- * GEMINI_API_KEY or a Claude key in ANTHROPIC_API_KEY, SKYDIVE_DATA (folder), PORT, SKYDIVE_DAILY_TOKENS, SKYDIVE_MODEL, and
+ * GEMINI_API_KEY or a Claude key in ANTHROPIC_API_KEY, SKYDIVE_DATA (folder), PORT, SKYDIVE_API_URL and
+ * SKYDIVE_API_KEY for another service, which also needs SKYDIVE_MODEL, SKYDIVE_DAILY_TOKENS, SKYDIVE_MODEL, and
  * SKYDIVE_BEHIND_TLS=1 for a cloud host that adds HTTPS itself.
  */
 fun main() {
@@ -45,8 +46,10 @@ fun main() {
     }.start(wait = true)
 }
 
-/** Uses Gemini only when its key is the only one. Claude can also use a sign-in instead of a key. */
+/** Another service comes first when its address is set. Then Gemini, if its key is the only one. Claude can also use a sign-in instead of a key. */
 private fun model(env: Map<String, String>): Model {
+    val address = env["SKYDIVE_API_URL"]
+    if (!address.isNullOrBlank()) return otherModel(address, env)
     val gemini = env["GEMINI_API_KEY"]
     if (gemini.isNullOrBlank() || !env["ANTHROPIC_API_KEY"].isNullOrBlank()) {
         println("Using Claude.")
@@ -57,6 +60,20 @@ private fun model(env: Map<String, String>): Model {
     val model = GeminiModel(gemini.trim(), env["SKYDIVE_MODEL"]?.let(::listOf) ?: GeminiModel.DEFAULT_MODELS)
     println("Checking the key...")
     runBlocking { model.check() }.forEach(::println)
+    return model
+}
+
+/** Any service that speaks OpenAI's chat completions. */
+private fun otherModel(
+    address: String,
+    env: Map<String, String>,
+): Model {
+    val name = requireNotNull(env["SKYDIVE_MODEL"]?.takeIf { it.isNotBlank() }) { "Set SKYDIVE_MODEL too." }
+    val model = OpenAiModel(address, env["SKYDIVE_API_KEY"].orEmpty().trim(), name.trim())
+    println("Using $name at $address. The words on your phone's screen are sent there, so read how that")
+    println("service treats them before using it with anything private.")
+    println("Checking the key...")
+    runBlocking { println(model.check()) }
     return model
 }
 

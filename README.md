@@ -36,6 +36,7 @@ accepts only that certificate. The server writes no tasks or screens to disk or 
 | Setting | Meaning |
 | --- | --- |
 | `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | Your key. `start.cmd` asks for it if neither is set. Claude is used if both are |
+| `SKYDIVE_API_URL`, `SKYDIVE_API_KEY`, `SKYDIVE_MODEL` | Another service that speaks OpenAI's chat completions, such as DeepSeek or OpenAI, with a model that can use tools. `start.cmd` asks for these if you press Enter at the key question |
 | `SKYDIVE_DAILY_TOKENS` | Stops the AI after this many tokens a day (1,000,000) |
 | `SKYDIVE_MODEL` | The model: `gemini-3.5-flash-lite`, with `gemini-3.8-flash` asked as well after 7 seconds, or instead when the first is used up (a hung request is asked again), or `claude-opus-5-6`, which needs 30-day data retention on your account |
 | `SKYDIVE_DATA`, `PORT` | The data folder and the port (8787) |
