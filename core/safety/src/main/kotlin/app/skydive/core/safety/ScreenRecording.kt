@@ -40,7 +40,8 @@ data class ScreenRecording(
                 text = if (node.editable) "" else keep(node.text, pressable),
                 description = keep(node.description, pressable),
                 hint = keep(node.hint, node.editable),
-                childText = keep(node.childText, pressable),
+                // The words inside a row are mostly names and messages.
+                childText = keep(node.childText, false),
             )
         }
 

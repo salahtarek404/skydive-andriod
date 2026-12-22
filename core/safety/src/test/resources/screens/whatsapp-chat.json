@@ -1,0 +1,479 @@
+{
+ "screen": {
+  "id": 10,
+  "packageName": "com.whatsapp",
+  "windows": [
+   {
+    "packageName": "com.sec.android.app.launcher",
+    "bounds": {
+     "left": 1039,
+     "top": 1490,
+     "right": 1080,
+     "bottom": 1836
+    }
+   },
+   {
+    "packageName": "com.whatsapp",
+    "bounds": {
+     "left": 0,
+     "top": 0,
+     "right": 1080,
+     "bottom": 2340
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": {
+     "screen": 10,
+     "index": 0
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 1039,
+     "top": 1490,
+     "right": 1080,
+     "bottom": 1836
+    },
+    "description": "Edge panels",
+    "resourceName": "trigger_container",
+    "childText": "…",
+    "childResourceNames": [
+     "trigger_view",
+     "default_trigger",
+     "default_trigger_stroke"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 1
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 91,
+     "right": 135,
+     "bottom": 226
+    },
+    "description": "Back",
+    "resourceName": "whatsapp_toolbar_home",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 2
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 135,
+     "top": 91,
+     "right": 270,
+     "bottom": 226
+    },
+    "description": "Profile picture",
+    "resourceName": "contact_photo_view",
+    "childResourceNames": [
+     "conversation_contact_photo",
+     "transition_start"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 3
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 270,
+     "top": 80,
+     "right": 695,
+     "bottom": 238
+    },
+    "resourceName": "conversation_contact",
+    "childText": "…",
+    "childResourceNames": [
+     "conversation_contact_name"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 4
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 695,
+     "top": 91,
+     "right": 831,
+     "bottom": 226
+    },
+    "description": "Video call",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 5
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 831,
+     "top": 91,
+     "right": 967,
+     "bottom": 226
+    },
+    "description": "Voice call",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 6
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 967,
+     "top": 91,
+     "right": 1080,
+     "bottom": 226
+    },
+    "description": "More options",
+    "resourceName": "menuitem_overflow",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 7
+    },
+    "role": "LIST",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 238,
+     "right": 1080,
+     "bottom": 2142
+    },
+    "resourceName": "list",
+    "scrollable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 8
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 281,
+     "top": 238,
+     "right": 645,
+     "bottom": 611
+    },
+    "parent": 7,
+    "resourceName": "sticker_1",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 9
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 668,
+     "top": 238,
+     "right": 1032,
+     "bottom": 611
+    },
+    "parent": 7,
+    "resourceName": "sticker_2",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 10
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 626,
+     "right": 1080,
+     "bottom": 1076
+    },
+    "parent": 7,
+    "resourceName": "conversation_row_sticker",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 11
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 555,
+     "top": 806,
+     "right": 645,
+     "bottom": 896
+    },
+    "parent": 10,
+    "description": "Forward Sticker with 🌚",
+    "resourceName": "action_button",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 12
+    },
+    "role": "OTHER",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 1076,
+     "right": 1080,
+     "bottom": 1219
+    },
+    "parent": 7,
+    "resourceName": "conversation_row_text",
+    "childText": "…",
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 13
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 48,
+     "top": 1241,
+     "right": 412,
+     "bottom": 1677
+    },
+    "parent": 7,
+    "resourceName": "sticker_1",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 14
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 435,
+     "top": 1241,
+     "right": 799,
+     "bottom": 1677
+    },
+    "parent": 7,
+    "resourceName": "sticker_2",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 15
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 1692,
+     "right": 1080,
+     "bottom": 2142
+    },
+    "parent": 7,
+    "resourceName": "conversation_row_sticker",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 16
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 435,
+     "top": 1872,
+     "right": 525,
+     "bottom": 1962
+    },
+    "parent": 15,
+    "description": "forward",
+    "resourceName": "action_button",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 17
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 23,
+     "top": 2151,
+     "right": 897,
+     "bottom": 2287
+    },
+    "resourceName": "input_layout",
+    "childResourceNames": [
+     "input_layout_content"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 18
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 23,
+     "top": 2151,
+     "right": 158,
+     "bottom": 2286
+    },
+    "parent": 17,
+    "description": "Emoji, GIFs and stickers",
+    "resourceName": "emoji_picker_btn",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 19
+    },
+    "role": "FIELD",
+    "window": 1,
+    "bounds": {
+     "left": 158,
+     "top": 2169,
+     "right": 626,
+     "bottom": 2267
+    },
+    "parent": 17,
+    "resourceName": "entry",
+    "editable": true,
+    "focused": true,
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 20
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 626,
+     "top": 2151,
+     "right": 762,
+     "bottom": 2286
+    },
+    "parent": 17,
+    "description": "Attach",
+    "resourceName": "input_attach_button",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 21
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 762,
+     "top": 2151,
+     "right": 897,
+     "bottom": 2286
+    },
+    "parent": 17,
+    "description": "Camera",
+    "resourceName": "camera_btn",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 10,
+     "index": 22
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 919,
+     "top": 2148,
+     "right": 1054,
+     "bottom": 2283
+    },
+    "description": "send",
+    "resourceName": "voice_note_btn"
+   }
+  ],
+  "tapArea": {
+   "left": 0,
+   "top": 80,
+   "right": 1080,
+   "bottom": 2298
+  },
+  "swipeArea": {
+   "left": 84,
+   "top": 114,
+   "right": 996,
+   "bottom": 2250
+  }
+ },
+ "asks": [
+  22
+ ],
+ "free": [
+  1,
+  18,
+  19,
+  20,
+  21
+ ]
+}

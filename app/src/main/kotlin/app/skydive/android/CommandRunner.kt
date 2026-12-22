@@ -1,5 +1,6 @@
 package app.skydive.android
 
+import app.skydive.agent.RoutineStep
 import app.skydive.core.commands.ElementFinder
 import app.skydive.core.commands.LocalCommand
 import app.skydive.core.model.NodeId
@@ -15,6 +16,10 @@ class CommandRunner(
     private val phone: GatedPhone,
     private val apps: List<InstalledApp>,
 ) {
+    /** The last command that worked, for saving as a routine. Null when it couldn't be repeated. */
+    var step: RoutineStep? = null
+        private set
+
     /** Returns null when the command worked, or the reason it didn't. */
     suspend fun run(line: String): String? {
         val command = LocalCommand.parse(line) ?: return "I don't know that command."
@@ -36,6 +41,7 @@ class CommandRunner(
                     .steps
                     .single()
                     .problem()
+                    .also { if (it == null) step = RoutineStep.of(plan.action, screen) }
         }
     }
 

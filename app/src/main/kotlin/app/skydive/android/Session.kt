@@ -19,6 +19,7 @@ import app.skydive.device.accessibility.Connection
 import app.skydive.device.accessibility.PillMode
 import app.skydive.device.voice.Microphone
 import app.skydive.device.voice.VoiceIo
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -28,6 +29,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 data class SessionState(
     val running: Boolean = false,
@@ -159,6 +161,8 @@ class Session(
                 return@start
             }
             connection.pill.show("Working on it", ::stop)
+            // What was done before stays saveable only until something new is done.
+            if (InstantCommand.names(task).none { routines.named(it) != null }) forget()
             if (fromHome) leaveSkydive(connection)
             val routine = InstantCommand.names(task).firstNotNullOfOrNull(routines::named)
             val instant = InstantCommand.parse(task)?.takeIf { exact(it, apps) }
@@ -166,18 +170,18 @@ class Session(
             val outcome =
                 when {
                     routine != null -> RoutineTask(connection.phone, user).run(routine)
-                    instant != null -> instantly(CommandRunner(connection.phone, apps).run(instant))
-                    clock != null -> ClockTask(connection.phone, user).run(clock)
+                    instant != null -> instantly(CommandRunner(connection.phone, apps), instant)
+                    clock != null -> timed(ClockTask(connection.phone, user).run(clock), clock)
                     else -> {
                         val parser = ToolParser(people()) { app -> AppCatalog.find(apps, app)?.packageName }
                         val loop = AgentLoop(times.around(backend), connection.phone, user, parser)
-                        forget()
                         loop.run(task).also { if (it.finished) keep(loop.routine()) }
                     }
                 }
             user.say(outcome.message)
             log(times.summary())
             delay(LAST_WORDS_MS)
+            if (routine == null && outcome.finished && lastSteps != null) offerToSave(connection, user, show)
         }
         job?.invokeOnCompletion { microphone.close() }
     }
@@ -195,7 +199,40 @@ class Session(
         apps: List<InstalledApp>,
     ) = command !is LocalCommand.OpenApp || apps.any { it.name.equals(command.name, ignoreCase = true) }
 
-    private fun instantly(problem: String?) = Outcome(problem == null, problem ?: "Done.")
+    private suspend fun instantly(
+        runner: CommandRunner,
+        command: LocalCommand,
+    ): Outcome {
+        val problem = runner.run(command)
+        keep(runner.step?.let(::listOf))
+        return Outcome(problem == null, problem ?: "Done.")
+    }
+
+    private fun timed(
+        outcome: Outcome,
+        action: PhoneAction,
+    ): Outcome {
+        if (outcome.finished) keep(listOf(RoutineStep(action, "")))
+        return outcome
+    }
+
+    /**
+     * Keeps a Save button up for a moment after a task that can be repeated. The microphone only listens once it
+     * is tapped, for the routine's name.
+     */
+    private suspend fun offerToSave(
+        connection: Connection,
+        user: VoiceUser,
+        show: suspend (String, PillMode) -> Unit,
+    ) {
+        val tapped = CompletableDeferred<Unit>()
+        connection.pill.show("Save this as a routine?", ::stop, PillMode.TALKING) { tapped.complete(Unit) }
+        withTimeoutOrNull(OFFER_MS) { tapped.await() } ?: return
+        user.say("What should I call it?")
+        val name = VoiceUser(voice, show, ::log).task() ?: return
+        user.say(save(InstantCommand.plain(name)))
+        delay(LAST_WORDS_MS)
+    }
 
     private fun log(line: String) = mutable.update { it.copy(taskLog = it.taskLog + line) }
 
@@ -239,6 +276,7 @@ class Session(
         const val UNLOCK_FIRST = "Unlock your phone first, then ask again."
         const val RECORD_SECONDS = 8
         const val SECOND_MS = 1_000L
+        const val OFFER_MS = 6_000L
         const val LAST_WORDS_MS = 2_000L
         const val HOME_CHECKS = 10
         const val HOME_CHECK_MS = 200L

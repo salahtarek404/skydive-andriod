@@ -33,10 +33,16 @@ class StatusPill internal constructor(
         text: String,
         onStop: () -> Unit,
         mode: PillMode = PillMode.WORKING,
+        /** Shows a Save button as well, when there is something to save. */
+        onSave: (() -> Unit)? = null,
     ) = withContext(Dispatchers.Main) {
         if (view == null) add()
         label?.text = text
         setMode(mode)
+        view?.findViewWithTag<View>(SAVE_TAG)?.apply {
+            visibility = shown(onSave != null)
+            setOnClickListener { onSave?.invoke() }
+        }
         view?.findViewWithTag<View>(STOP_TAG)?.setOnClickListener { onStop() }
         Unit
     }
@@ -85,6 +91,7 @@ class StatusPill internal constructor(
                 setTextColor(Color.WHITE)
                 backgroundTintList = ColorStateList.valueOf(STOP_COLOR)
             }
+        val save = saveButton()
         val row =
             LinearLayout(service).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -94,6 +101,7 @@ class StatusPill internal constructor(
                 addView(spinner)
                 addView(microphone)
                 addView(message)
+                addView(save)
                 addView(stop)
             }
         val params =
@@ -112,6 +120,13 @@ class StatusPill internal constructor(
         label = message
     }
 
+    private fun saveButton() =
+        Button(service).apply {
+            tag = SAVE_TAG
+            setText(R.string.save)
+            visibility = View.GONE
+        }
+
     private fun screenWidth(): Int =
         windows.maximumWindowMetrics.bounds.let {
             Bounds(it.left, it.top, it.right, it.bottom).width
@@ -121,6 +136,7 @@ class StatusPill internal constructor(
 
     private companion object {
         const val STOP_TAG = "stop"
+        const val SAVE_TAG = "save"
         const val SPINNER_TAG = "spinner"
         const val MICROPHONE_TAG = "microphone"
         val LISTENING_COLOR = Color.rgb(20, 108, 67)
