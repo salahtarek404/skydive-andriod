@@ -40,6 +40,7 @@ fun HomeScreen(
     connected: Boolean,
     state: SessionState,
     link: LinkState,
+    apps: List<InstalledApp>,
     candidates: List<InstalledApp>,
     licenses: () -> String,
     actions: HomeActions,
@@ -57,7 +58,7 @@ fun HomeScreen(
             Text(stringResource(R.string.intro))
             SetupSection(connected, actions)
             TaskSection(connected, state, link, actions)
-            BlockSection(link.blocked, actions)
+            BlockSection(link.blocked, apps, actions)
             TestSection(connected, state, candidates, actions)
             CommandSection(connected, state, actions)
             AboutSection(licenses)

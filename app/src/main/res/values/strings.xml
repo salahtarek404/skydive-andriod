@@ -26,12 +26,14 @@
     <string name="task_stop">Stop</string>
     <string name="task_online">Allow online speech recognition</string>
     <string name="task_online_detail">Off: your voice stays on this phone. On: if the phone can’t recognise speech by itself, its speech service may send your voice to its maker.</string>
-    <string name="task_note">Skydive asks out loud before it sends, pays or deletes, and only a spoken yes counts. Without the microphone, the answer is always no.</string>
+    <string name="task_note">Skydive asks before it sends, pays or deletes. Say yes or tap Yes to go ahead. Anything else is a no.</string>
 
     <string name="block_title">Blocked apps</string>
-    <string name="block_intro">Banking, payment, password and authenticator apps are always blocked. Add any other app by its name here. Skydive then never reads or touches it.</string>
+    <string name="block_intro">Banking, payment, password and authenticator apps are always blocked. Add any other installed app here, and Skydive never reads or touches it either.</string>
     <string name="block_label">App name</string>
-    <string name="block_add">Block app</string>
+    <string name="block_none">No single installed app matches that name.</string>
+    <string name="block_already">%1$s is already blocked.</string>
+    <string name="block_add">Block %1$s</string>
     <string name="block_remove">Remove</string>
 
     <string name="test_title">Test taps and typing</string>

@@ -4,4 +4,6 @@
     <string name="service_summary">Lets Skydive read the screen and tap for you</string>
     <string name="service_description">Skydive uses this to read what is on the screen and to tap, type and scroll when you ask it to. It never reads or uses banking, payment, password or authenticator apps, and never reads or fills in password fields.</string>
     <string name="stop">Stop</string>
+    <string name="yes">Yes</string>
+    <string name="no">No</string>
 </resources>

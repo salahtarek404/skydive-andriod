@@ -35,6 +35,8 @@ internal class AccessibilityDriver(
     private val service: AccessibilityService,
     private val reader: ScreenReader,
     private val fresh: FreshScreen,
+    /** True while the user is being asked. Nothing may be touched then, least of all the answer. */
+    private val asking: () -> Boolean,
 ) : PhoneDriver {
     private var current: PrunedScreen? = null
 
@@ -50,6 +52,7 @@ internal class AccessibilityDriver(
             val screen = current
             when {
                 !approval.consume() -> "That approval was already used."
+                asking() -> "Skydive is waiting for the user's answer."
                 screen == null || screen.snapshot.id != approval.screen.id -> PhoneDriver.STALE
                 else -> {
                     fresh.acted(SystemClock.uptimeMillis())

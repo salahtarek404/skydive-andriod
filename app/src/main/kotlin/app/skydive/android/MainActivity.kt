@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                     connected = connection != null,
                     state = state,
                     link = LinkState(stored.server, stored.onlineSpeech, offeredLink, stored.blocked),
+                    apps = apps,
                     candidates = SelfTest.candidates(apps),
                     licenses = ::licenses,
                     actions =

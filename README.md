@@ -2,7 +2,7 @@
 
 A voice-controlled phone agent for Android, based on [skydive-ios](https://github.com/WolfCustoms-Agent/skydive-ios).
 
-**Status: Phase 1 in progress.** You can type or speak a task. The app sends the words on the screen to your
+**Status: Phase 2 (safety) in progress.** You can type or speak a task. The app sends the words on the screen to your
 own small server, which asks Gemini or Claude what to do next. Screenshots aren't used yet.
 
 ## Safety
@@ -10,9 +10,10 @@ own small server, which asks Gemini or Claude what to do next. Screenshots aren'
 Every action goes through `SafetyGate` in `core/safety`. The driver accepts only an `Approval`, and only
 the gate can create one, so no other code can skip these rules:
 
-- Banking, payment and password apps are never read or touched.
+- Banking, payment and password apps, and apps you add to the block list, are never read or touched.
 - Password, PIN, card and one-time-code fields are never read or typed in.
-- Send, Pay, Delete and similar actions need a spoken yes. Anything else, silence included, is a no.
+- Send, Pay, Delete and similar actions need a spoken yes or a tap on Yes. Anything else, silence included, is a no.
+  While the question is open, the AI can't act, so it can't press the button itself.
 - Actions chosen from an old screen are dropped.
 
 The app also checks what the AI claims. A task counts as done only if the words the AI gives as proof are really

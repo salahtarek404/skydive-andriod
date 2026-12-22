@@ -12,6 +12,8 @@ import app.skydive.core.safety.testing.FakePhone
 import app.skydive.core.safety.testing.button
 import app.skydive.device.voice.Heard
 import app.skydive.device.voice.VoiceIo
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.runTest
@@ -26,7 +28,10 @@ class VoiceUserTest {
     private val spoken = mutableListOf<String>()
 
     /** Lets the AI press Send once, and answers the question with [heard]. */
-    private suspend fun pressSend(heard: Heard): List<PhoneAction> {
+    private suspend fun pressSend(
+        heard: Heard,
+        tapped: suspend (String) -> Boolean = { awaitCancellation() },
+    ): List<PhoneAction> {
         val phone = FakePhone()
         phone.show(APP, button("Send"))
         val voice =
@@ -52,7 +57,7 @@ class VoiceUserTest {
             object : AgentBackend {
                 override suspend fun startSession(task: String) = session
             }
-        AgentLoop(backend, phone.gated, VoiceUser(voice, { _, _ -> }, {}), ToolParser { null }).run("Send it")
+        AgentLoop(backend, phone.gated, VoiceUser(voice, { _, _ -> }, {}, tapped), ToolParser { null }).run("Send it")
         return phone.done
     }
 
@@ -75,5 +80,21 @@ class VoiceUserTest {
             val answers =
                 listOf(Heard.Words("no"), Heard.Words("yes, wait"), Heard.Words("okay"), Heard.Nothing("Silence."))
             for (heard in answers) assertEquals(heard.toString(), emptyList<PhoneAction>(), pressSend(heard))
+        }
+
+    @Test
+    fun `a tap on Yes counts even when nothing is heard, and a tap on No stops it`() =
+        runTest {
+            val silence = Heard.Nothing("Silence.")
+            val yes = pressSend(silence) { delay(5_000).let { true } }
+            assertEquals(1, yes.size)
+            assertEquals(emptyList<PhoneAction>(), pressSend(silence) { false })
+        }
+
+    @Test
+    fun `a spoken no closes the box before a late tap`() =
+        runTest {
+            val late = pressSend(Heard.Words("no")) { delay(1_000).let { true } }
+            assertEquals(emptyList<PhoneAction>(), late)
         }
 }

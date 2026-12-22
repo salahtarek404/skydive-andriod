@@ -97,7 +97,7 @@ class Session(
             val task = text ?: VoiceUser(voice, show, ::log).task() ?: return@start
             log("“$task”")
             val times = TaskTimes()
-            val user = VoiceUser(times.around(voice), show, ::log)
+            val user = VoiceUser(times.around(voice), show, ::log, connection.box::ask)
             connection.pill.show("Working on it", ::stop)
             leaveSkydive(connection)
             val clock = ClockRequest.parse(task)
