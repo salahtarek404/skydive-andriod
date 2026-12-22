@@ -1,5 +1,6 @@
 package app.skydive.agent
 
+import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
 import app.skydive.core.model.ScreenSnapshot
 import app.skydive.core.safety.ConfirmationRequest
@@ -12,13 +13,21 @@ import kotlinx.coroutines.withContext
 
 /** The person using the phone. */
 interface User {
+    /** Shows what is happening now, so a pause never looks like a crash. */
+    suspend fun working(status: String) = Unit
+
     suspend fun say(text: String)
 
     suspend fun ask(question: String): String
 
-    /** True only for a clear yes. */
-    suspend fun confirm(request: ConfirmationRequest): Boolean
+    suspend fun confirm(request: ConfirmationRequest): Consent
 }
+
+/** [yes] is true only for a clear yes. [words] is what the user said, which may be a new wish. */
+data class Consent(
+    val yes: Boolean,
+    val words: String = "",
+)
 
 data class Outcome(
     val finished: Boolean,
@@ -64,6 +73,7 @@ class AgentLoop(
         var results = emptyList<ToolResult>()
         var idle = 0
         repeat(maxSteps) {
+            user.working("Thinking")
             val calls = session.step(Observation(results, ScreenPrompt.of(screen))).toList()
             if (calls.isEmpty()) return Outcome(true, "Done.")
             results = runCalls(calls, screen)
@@ -107,7 +117,11 @@ class AgentLoop(
             is Step.Finish -> throw Stop(Outcome(true, step.summary))
             is Step.Say -> Done("Said.").also { user.say(step.text) }
             is Step.Ask -> Done("The user answered: ${user.ask(step.question)}", stopsBatch = true)
-            is Step.Wait -> Done("Waited.", stopsBatch = true).also { delay(WAIT_MS) }
+            is Step.Wait ->
+                Done("Waited.", stopsBatch = true).also {
+                    user.working("Waiting for the app")
+                    delay(WAIT_MS)
+                }
             is Step.Act -> act(step, screen)
         }
 
@@ -115,23 +129,54 @@ class AgentLoop(
         step: Step.Act,
         screen: ScreenSnapshot,
     ): Done {
-        var batch = phone.perform(step.action, screen)
-        var result = batch.steps.single()
-        if (result is StepResult.NeedsConfirmation) {
-            val yes = user.confirm(result.request)
-            batch = phone.answer(result.request, yes)
-            result = batch.steps.single()
-            if (!yes) return Done("The user said no. Don't try this again unless they ask.", isError = true)
+        user.working(Progress.of(step.action, screen))
+        val (done, now) = attempt(step.action, screen)
+        if (!step.thenEnter || done.isError) return done
+        val typed = (step.action as? PhoneAction.TypeText)?.text?.trim()
+        val field = now?.nodes?.singleOrNull { it.editable && it.focused && !it.secret && it.text.trim() == typed }
+        if (now == null || field == null) {
+            return Done("Typed, but Enter wasn't pressed. Look at the new screen.", isError = true)
         }
-        val now = (batch.reading as? Reading.Screen)?.snapshot
-        return when (result) {
-            StepResult.Done -> Done("Done.", stopsBatch = now?.layout != screen.layout)
-            StepResult.Dropped -> Done("Not done.", isError = true)
-            is StepResult.Failed -> Done(result.reason, isError = true)
-            is StepResult.Refused -> Done("Not allowed: ${result.reason}", isError = true)
-            is StepResult.NeedsConfirmation -> Done("This needs the user's yes.", isError = true)
+        val enter = attempt(PhoneAction.Submit(field.id), now).first
+        return if (enter.isError) {
+            Done("Typed, but Enter wasn't pressed. ${enter.text}", isError = true)
+        } else {
+            Done("Typed and pressed Enter.", stopsBatch = true)
         }
     }
+
+    /** Performs one action, after a yes if it needs one, and returns the screen that followed. */
+    private suspend fun attempt(
+        action: PhoneAction,
+        screen: ScreenSnapshot,
+    ): Pair<Done, ScreenSnapshot?> {
+        var batch = phone.perform(action, screen)
+        var result = batch.steps.single()
+        if (result is StepResult.NeedsConfirmation) {
+            val consent = user.confirm(result.request)
+            batch = phone.answer(result.request, consent.yes)
+            result = batch.steps.single()
+            if (!consent.yes) return Done(refusal(consent), isError = true) to null
+        }
+        val now = (batch.reading as? Reading.Screen)?.snapshot
+        val done =
+            when (result) {
+                StepResult.Done -> Done("Done.", stopsBatch = now?.layout != screen.layout)
+                StepResult.Dropped -> Done("Not done.", isError = true)
+                is StepResult.Failed -> Done(result.reason, isError = true)
+                is StepResult.Refused -> Done("Not allowed: ${result.reason}", isError = true)
+                is StepResult.NeedsConfirmation -> Done("This needs the user's yes.", isError = true)
+            }
+        return done to now
+    }
+
+    private fun refusal(consent: Consent) =
+        if (consent.words.isEmpty()) {
+            "Not done: the user didn't answer. Don't try this again unless they ask."
+        } else {
+            "Not done: the user answered “${consent.words}”, which isn't a clear yes. If that asks for something, " +
+                "do that. Otherwise don't try this again."
+        }
 
     private suspend fun readable(): ScreenSnapshot {
         repeat(LOOKS) {

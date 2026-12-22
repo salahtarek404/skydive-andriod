@@ -7,6 +7,7 @@ import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
 import app.skydive.device.accessibility.Connection
+import app.skydive.device.accessibility.PillMode
 import app.skydive.device.voice.Microphone
 import app.skydive.device.voice.VoiceIo
 import kotlinx.coroutines.Job
@@ -90,13 +91,16 @@ class Session(
         // Android only allows listening over other apps when it starts while Skydive is in front.
         microphone.open()
         try {
-            val user = VoiceUser(voice, { connection.pill.show(it, ::stop) }, ::log)
-            val task = text ?: user.task() ?: return@start
+            val show: suspend (String, PillMode) -> Unit = { words, mode -> connection.pill.show(words, ::stop, mode) }
+            val task = text ?: VoiceUser(voice, show, ::log).task() ?: return@start
             log("“$task”")
+            val times = TaskTimes()
+            val user = VoiceUser(times.around(voice), show, ::log)
             connection.pill.show("Working on it", ::stop)
             leaveSkydive(connection)
             val parser = ToolParser { name -> AppCatalog.find(apps, name)?.packageName }
-            user.say(AgentLoop(backend, connection.phone, user, parser).run(task).message)
+            user.say(AgentLoop(times.around(backend), connection.phone, user, parser).run(task).message)
+            log(times.summary())
             delay(LAST_WORDS_MS)
         } finally {
             microphone.close()

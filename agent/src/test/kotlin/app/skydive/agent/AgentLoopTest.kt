@@ -47,12 +47,21 @@ class AgentLoopTest {
         private val yes: Boolean = false,
     ) : User {
         val asked = mutableListOf<String>()
+        val shown = mutableListOf<String>()
+
+        override suspend fun working(status: String) {
+            shown += status
+        }
 
         override suspend fun say(text: String) = Unit
 
         override suspend fun ask(question: String) = "Go ahead".also { asked += question }
 
-        override suspend fun confirm(request: ConfirmationRequest) = yes.also { asked += request.question }
+        override suspend fun confirm(request: ConfirmationRequest) =
+            Consent(yes, if (yes) "yes" else "no").also {
+                asked +=
+                    request.question
+            }
     }
 
     private fun call(
@@ -64,7 +73,11 @@ class AgentLoopTest {
         JsonObject(
             input.associate { (key, value) ->
                 key to
-                    if (value is Int) JsonPrimitive(value) else JsonPrimitive("$value")
+                    when (value) {
+                        is Int -> JsonPrimitive(value)
+                        is Boolean -> JsonPrimitive(value)
+                        else -> JsonPrimitive("$value")
+                    }
             },
         ),
     )
@@ -186,6 +199,30 @@ class AgentLoopTest {
                     .results
                     .map { it.isError },
             )
+        }
+
+    @Test
+    fun `searches in one step, but asks before Enter where it can send`() =
+        runTest {
+            for ((hint, asks) in listOf("Search" to 0, "Message" to 1)) {
+                val phone =
+                    FakePhone(APP, listOf(field(hint, focused = true))) { action, _ ->
+                        // Suggestions change the screen while typing.
+                        if (action is PhoneAction.TypeText) {
+                            show(
+                                APP,
+                                button("Tip"),
+                                field(hint, action.text, focused = true),
+                            )
+                        }
+                    }
+                val user = FakeUser(yes = false)
+                val type = call("type_text", "node" to 0, "text" to "shoes", "press_enter" to true)
+                run(phone, ScriptedModel { if (it.results.isEmpty()) listOf(type) else finish() }, user)
+                assertEquals(asks, user.asked.size)
+                assertEquals(1 - asks, phone.done.count { it is PhoneAction.Submit })
+                assertTrue("Thinking" in user.shown && "Typing" in user.shown)
+            }
         }
 
     @Test

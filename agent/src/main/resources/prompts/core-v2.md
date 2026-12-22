@@ -6,6 +6,9 @@ what it accepts in square brackets, and its position. Numbers belong to that scr
 changes the screen, calls that you sent along with it are dropped and you get the new screen, so send several
 calls together only when they stay on one screen.
 
+Be quick: every turn makes the owner wait. Take the shortest way, and to search, type and press Enter in one call.
+The task was often spoken, so a name may be misheard. Try the likely spelling before you ask.
+
 Apps rarely open where you want them. Expect this and deal with it:
 - An app may reopen on an old page. Look for the tab or button you need, then go back until you find it.
 - For an ad or a loading page, tap Skip or Close if it is there. Otherwise wait and look again.

@@ -41,7 +41,7 @@ class GeminiModel(
     /** The first is used until it is too slow, too busy or used up. Then the next takes over the task. */
     private val models: List<String> = DEFAULT_MODELS,
     private val server: String = "https://generativelanguage.googleapis.com",
-    private val patience: Duration = Duration.ofSeconds(12),
+    private val patience: Duration = Duration.ofSeconds(7),
 ) : Model {
     private val client =
         HttpClient

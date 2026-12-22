@@ -52,7 +52,7 @@ class VoiceUserTest {
             object : AgentBackend {
                 override suspend fun startSession(task: String) = session
             }
-        AgentLoop(backend, phone.gated, VoiceUser(voice, {}, {}), ToolParser { null }).run("Send it")
+        AgentLoop(backend, phone.gated, VoiceUser(voice, { _, _ -> }, {}), ToolParser { null }).run("Send it")
         return phone.done
     }
 

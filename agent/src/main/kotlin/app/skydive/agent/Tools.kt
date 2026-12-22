@@ -8,6 +8,7 @@ import app.skydive.core.model.UiNode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -18,6 +19,8 @@ import kotlinx.serialization.json.putJsonObject
 sealed interface Step {
     data class Act(
         val action: PhoneAction,
+        /** Press Enter in the same field right after typing. The gate reviews that as its own action. */
+        val thenEnter: Boolean = false,
     ) : Step
 
     data class Say(
@@ -56,9 +59,10 @@ object Tools {
             tool("long_press_node", "Press and hold an element.", "node" to integer(NODE)),
             tool(
                 "type_text",
-                "Replace the contents of a text field. This does not press Enter.",
+                "Replace the contents of a text field.",
                 "node" to integer(NODE),
                 "text" to string("The whole text the field should hold."),
+                "press_enter" to field("boolean", "True to press Enter right after, such as to run a search."),
             ),
             tool("press_enter", "Press search, go or enter in a text field.", "node" to integer(NODE)),
             tool(
@@ -145,7 +149,11 @@ class ToolParser(
         when (call.name) {
             "tap_node" -> Step.Act(PhoneAction.Tap(node(call, screen).id))
             "long_press_node" -> Step.Act(PhoneAction.LongPress(node(call, screen).id))
-            "type_text" -> Step.Act(PhoneAction.TypeText(node(call, screen).id, text(call, "text")))
+            "type_text" ->
+                Step.Act(
+                    PhoneAction.TypeText(node(call, screen).id, text(call, "text")),
+                    flag(call, "press_enter"),
+                )
             "press_enter" -> Step.Act(PhoneAction.Submit(node(call, screen).id))
             "scroll" -> Step.Act(PhoneAction.Scroll(choice(call, "direction", ScrollDirection.entries)))
             "global_action" -> Step.Act(PhoneAction.Global(choice(call, "key", GlobalKey.entries)))
@@ -172,6 +180,11 @@ class ToolParser(
     ): String =
         (call.input[field] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
             ?: throw Bad("$field must be text.")
+
+    private fun flag(
+        call: ToolCall,
+        field: String,
+    ) = (call.input[field] as? JsonPrimitive)?.takeIf { !it.isString }?.booleanOrNull ?: false
 
     private fun <T : Enum<T>> choice(
         call: ToolCall,

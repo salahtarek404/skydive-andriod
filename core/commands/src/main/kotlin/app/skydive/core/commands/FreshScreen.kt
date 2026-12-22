@@ -12,7 +12,8 @@ package app.skydive.core.commands
 class FreshScreen(
     private val quietMs: Long = 300,
     private val minimumMs: Long = 120,
-    private val timeoutMs: Long = 2500,
+    /** Music players and videos never go quiet, so this is what each step costs there. */
+    private val timeoutMs: Long = 1200,
 ) {
     private var actedAt: Long? = null
     private var lastChange = Long.MIN_VALUE
