@@ -17,6 +17,7 @@ dependencyResolutionManagement {
 rootProject.name = "skydive-android"
 
 include(":app")
+include(":agent")
 include(":core:model")
 include(":core:commands")
 include(":core:safety")

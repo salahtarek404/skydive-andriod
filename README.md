@@ -2,8 +2,9 @@
 
 A voice-controlled phone agent for Android, based on [skydive-ios](https://github.com/WolfCustoms-Agent/skydive-ios).
 
-**Status: Phase 0.** The app reads the screen, taps, scrolls and types through Android's accessibility
-service. There is no voice or AI yet, and the app has no internet permission.
+**Status: Phase 1 in progress.** The app reads the screen, taps, scrolls and types through Android's
+accessibility service. The agent loop exists but isn't connected to an AI provider yet, and there is no
+voice. The app has no internet permission.
 
 ## Safety
 
@@ -35,6 +36,7 @@ On Windows, use `gradlew.bat`.
 | `core/model` | Screen and action types |
 | `core/commands` | Gesture limits, typed commands, finding elements |
 | `core/safety` | The safety gate |
+| `agent` | The agent loop, its tools and prompt, and the interface for AI providers |
 | `device/accessibility` | The accessibility service, screen reader and driver |
 | `app` | Setup steps, the self-test and typed commands |
 
