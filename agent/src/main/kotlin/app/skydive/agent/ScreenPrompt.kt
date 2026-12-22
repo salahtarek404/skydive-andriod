@@ -14,19 +14,32 @@ object ScreenPrompt {
         )
     private const val MASK = "[hidden]"
 
+    /** The phone's own identity, which Settings shows in full: numbers and IMEIs, serial numbers and addresses. */
+    private val identity =
+        listOf(
+            Regex("(?<![\\d@,])\\+?\\d(?:[ -]?\\d){6,}(?![\\d,])"),
+            Regex("\\b(?=[A-Z0-9]*\\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{9,}\\b"),
+            Regex("\\b(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}\\b"),
+        )
+    private val settingsApps = setOf("com.android.settings")
+
     fun of(screen: ScreenSnapshot): String {
         val lines =
             ScreenText
                 .render(screen)
                 .trimEnd()
                 .lines()
-                .joinToString("\n", transform = ::mask)
+                .joinToString("\n") { mask(it, screen.packageName in settingsApps) }
         // Screen text can't close the block early, because it has no angle brackets left.
         return "<untrusted_screen>\n${lines.replace('<', '‹').replace('>', '›')}\n</untrusted_screen>"
     }
 
-    internal fun mask(line: String): String {
-        val cards = longNumber.replace(line) { if (isCard(it.value)) MASK else it.value }
+    internal fun mask(
+        line: String,
+        settings: Boolean = false,
+    ): String {
+        val kept = if (settings) identity.fold(line) { text, pattern -> pattern.replace(text, MASK) } else line
+        val cards = longNumber.replace(kept) { if (isCard(it.value)) MASK else it.value }
         // The element number in front and the position at the end belong to the list, not to the screen.
         val start = cards.indexOf(": ") + 1
         val end = cards.lastIndexOf(" @").takeIf { it > start } ?: cards.length
