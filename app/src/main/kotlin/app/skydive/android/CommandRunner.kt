@@ -18,6 +18,10 @@ class CommandRunner(
     /** Returns null when the command worked, or the reason it didn't. */
     suspend fun run(line: String): String? {
         val command = LocalCommand.parse(line) ?: return "I don't know that command."
+        return run(command)
+    }
+
+    suspend fun run(command: LocalCommand): String? {
         val screen =
             when (val reading = readable()) {
                 is Reading.Screen -> reading.snapshot

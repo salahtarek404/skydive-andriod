@@ -17,4 +17,6 @@ class HomeActions(
     val openAssistantSettings: () -> Unit,
     val blockApp: (String) -> Unit,
     val unblockApp: (String) -> Unit,
+    val saveRoutine: (String) -> Unit,
+    val deleteRoutine: (String) -> Unit,
 )

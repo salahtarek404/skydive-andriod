@@ -3,9 +3,14 @@ package app.skydive.android
 import app.skydive.agent.AgentBackend
 import app.skydive.agent.AgentLoop
 import app.skydive.agent.ClockTask
+import app.skydive.agent.Outcome
 import app.skydive.agent.People
+import app.skydive.agent.RoutineStep
+import app.skydive.agent.RoutineTask
 import app.skydive.agent.ToolParser
 import app.skydive.core.commands.ClockRequest
+import app.skydive.core.commands.InstantCommand
+import app.skydive.core.commands.LocalCommand
 import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
@@ -31,6 +36,8 @@ data class SessionState(
     val results: List<AppResult> = emptyList(),
     val commandLog: List<String> = emptyList(),
     val taskLog: List<String> = emptyList(),
+    /** True when the last task can be saved as a routine. */
+    val canSave: Boolean = false,
 )
 
 /** Runs one job at a time in the service, so it carries on while other apps are in front. */
@@ -40,11 +47,20 @@ class Session(
     private val microphone: Microphone,
     private val people: suspend () -> People,
     private val locked: () -> Boolean,
+    private val routines: Routines,
 ) {
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable.asStateFlow()
     private var job: Job? = null
     private var connection: Connection? = null
+    private var lastSteps: List<RoutineStep>? = null
+
+    /** Saves what the last task did under [name]. Returns what to tell the owner. */
+    fun save(name: String): String {
+        val steps = lastSteps ?: return "There's no task I can save. Finish one that opens or taps things first."
+        routines.save(name, steps)
+        return "Saved. Say “$name” to run it."
+    }
 
     /** Takes the bar off the screen at once, then ends the work. */
     fun stop() {
@@ -115,15 +131,28 @@ class Session(
             }
             val times = TaskTimes()
             val user = VoiceUser(times.around(voice), show, ::log, connection.box::ask)
+            val name = InstantCommand.saveAs(task)
+            if (name != null) {
+                user.say(save(name))
+                delay(LAST_WORDS_MS)
+                return@start
+            }
             connection.pill.show("Working on it", ::stop)
             if (fromHome) leaveSkydive(connection)
+            val routine = InstantCommand.names(task).firstNotNullOfOrNull(routines::named)
+            val instant = InstantCommand.parse(task)?.takeIf { exact(it, apps) }
             val clock = ClockRequest.parse(task)
             val outcome =
-                if (clock != null) {
-                    ClockTask(connection.phone, user).run(clock)
-                } else {
-                    val parser = ToolParser(people()) { name -> AppCatalog.find(apps, name)?.packageName }
-                    AgentLoop(times.around(backend), connection.phone, user, parser).run(task)
+                when {
+                    routine != null -> RoutineTask(connection.phone, user).run(routine)
+                    instant != null -> instantly(CommandRunner(connection.phone, apps).run(instant))
+                    clock != null -> ClockTask(connection.phone, user).run(clock)
+                    else -> {
+                        val parser = ToolParser(people()) { app -> AppCatalog.find(apps, app)?.packageName }
+                        val loop = AgentLoop(times.around(backend), connection.phone, user, parser)
+                        forget()
+                        loop.run(task).also { if (it.finished) keep(loop.routine()) }
+                    }
                 }
             user.say(outcome.message)
             log(times.summary())
@@ -131,6 +160,21 @@ class Session(
         }
         job?.invokeOnCompletion { microphone.close() }
     }
+
+    private fun forget() = keep(null)
+
+    private fun keep(steps: List<RoutineStep>?) {
+        lastSteps = steps
+        mutable.update { it.copy(canSave = steps != null) }
+    }
+
+    /** An app is only opened without the AI when the owner said its whole name. */
+    private fun exact(
+        command: LocalCommand,
+        apps: List<InstalledApp>,
+    ) = command !is LocalCommand.OpenApp || apps.any { it.name.equals(command.name, ignoreCase = true) }
+
+    private fun instantly(problem: String?) = Outcome(problem == null, problem ?: "Done.")
 
     private fun log(line: String) = mutable.update { it.copy(taskLog = it.taskLog + line) }
 

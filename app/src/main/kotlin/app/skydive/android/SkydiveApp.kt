@@ -12,6 +12,7 @@ class SkydiveApp : Application() {
     var mainShown = false
 
     val settings by lazy { Settings(this) }
+    val routines by lazy { Routines(this) }
     val session by lazy {
         Session(
             returnToApp = ::showApp,
@@ -19,6 +20,7 @@ class SkydiveApp : Application() {
             microphone = MicrophoneService.control(this),
             people = { WhatsAppContacts.read(this) },
             locked = { getSystemService(KeyguardManager::class.java).isKeyguardLocked },
+            routines = routines,
         )
     }
 

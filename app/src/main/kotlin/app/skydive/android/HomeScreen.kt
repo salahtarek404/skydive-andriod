@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.skydive.agent.Routine
 
 /** The number of apps the plan asks for before Phase 1 starts. */
 private const val GOAL = 5
@@ -39,6 +40,7 @@ private const val GOAL = 5
 fun HomeScreen(
     connected: Boolean,
     state: SessionState,
+    routines: List<Routine>,
     link: LinkState,
     apps: List<InstalledApp>,
     candidates: List<InstalledApp>,
@@ -58,6 +60,7 @@ fun HomeScreen(
             Text(stringResource(R.string.intro))
             SetupSection(connected, actions)
             TaskSection(connected, state, link, actions)
+            RoutineSection(routines, state, actions)
             StartSection(actions)
             ContactsSection(link.contacts, actions)
             BlockSection(link.blocked, apps, actions)

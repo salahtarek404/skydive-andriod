@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,15 +43,18 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val session = (application as SkydiveApp).session
         val settings = (application as SkydiveApp).settings
+        val routines = (application as SkydiveApp).routines
         if (savedInstanceState == null) offer(intent)
         setContent {
             MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 val connection by SkydiveService.connection.collectAsStateWithLifecycle()
                 val state by session.state.collectAsStateWithLifecycle()
                 val stored by settings.state.collectAsStateWithLifecycle()
+                val saved by routines.state.collectAsStateWithLifecycle()
                 HomeScreen(
                     connected = connection != null,
                     state = state,
+                    routines = saved,
                     link = LinkState(stored.server, stored.onlineSpeech, offeredLink, stored.blocked, contacts),
                     apps = apps,
                     candidates = SelfTest.candidates(apps),
@@ -82,6 +86,10 @@ class MainActivity : ComponentActivity() {
                             },
                             blockApp = settings::block,
                             unblockApp = settings::unblock,
+                            saveRoutine = { name ->
+                                Toast.makeText(this, session.save(name.trim()), Toast.LENGTH_LONG).show()
+                            },
+                            deleteRoutine = routines::delete,
                         ),
                 )
             }

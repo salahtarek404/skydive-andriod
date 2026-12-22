@@ -61,6 +61,11 @@ class AgentLoop(
     private val refusals = Refusals()
     private val sentOnce = SentOnce()
     private var resends = 0
+    private val done = mutableListOf<RoutineStep>()
+    private var unrepeatable = false
+
+    /** What the task did, for saving as a routine. Null when nothing was done or a step can't be found again. */
+    fun routine(): List<RoutineStep>? = done.toList().takeUnless { unrepeatable || it.isEmpty() }
 
     private class Stop(
         val outcome: Outcome,
@@ -250,6 +255,7 @@ class AgentLoop(
         user.working(Progress.of(step.action, screen))
         val (done, now) = attempt(step.action, screen)
         if (done.isError) return done
+        record(step.action, screen)
         if (opens(step.action)) return Done(opened(step.action), stopsBatch = true)
         if (!step.thenEnter) return done
         if (!entersSearch(step.action, screen)) return Done("Typed. $NO_ENTER", stopsBatch = true)
@@ -259,11 +265,24 @@ class AgentLoop(
             return Done("Typed, but Enter wasn't pressed. Look at the new screen.", isError = true)
         }
         val enter = attempt(PhoneAction.Submit(field.id), now).first
+        if (!enter.isError) pressedEnter()
         return if (enter.isError) {
             Done("Typed, but Enter wasn't pressed. ${enter.text}", isError = true)
         } else {
             Done("Searched. $RESULTS", stopsBatch = true)
         }
+    }
+
+    private fun record(
+        action: PhoneAction,
+        screen: ScreenSnapshot,
+    ) {
+        val step = RoutineStep.of(action, screen)
+        if (step == null) unrepeatable = true else done += step
+    }
+
+    private fun pressedEnter() {
+        if (!unrepeatable) done[done.lastIndex] = done.last().copy(enter = true)
     }
 
     /** Performs one action, after a yes if it needs one, and returns the screen that followed. */
