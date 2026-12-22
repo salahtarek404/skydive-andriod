@@ -1,0 +1,161 @@
+{
+ "screen": {
+  "id": 26,
+  "packageName": "com.instagram.android",
+  "windows": [
+   {
+    "packageName": "com.sec.android.app.launcher",
+    "bounds": {
+     "left": 1039,
+     "top": 1490,
+     "right": 1080,
+     "bottom": 1836
+    }
+   },
+   {
+    "packageName": "com.instagram.android",
+    "bounds": {
+     "left": 0,
+     "top": 0,
+     "right": 1080,
+     "bottom": 2340
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": {
+     "screen": 26,
+     "index": 0
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 1039,
+     "top": 1490,
+     "right": 1080,
+     "bottom": 1836
+    },
+    "description": "Edge panels",
+    "resourceName": "trigger_container",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 26,
+     "index": 1
+    },
+    "role": "TEXT",
+    "window": 1,
+    "bounds": {
+     "left": 45,
+     "top": 282,
+     "right": 1035,
+     "bottom": 489
+    },
+    "text": "…",
+    "description": "…"
+   },
+   {
+    "id": {
+     "screen": 26,
+     "index": 2
+    },
+    "role": "OTHER",
+    "window": 1,
+    "bounds": {
+     "left": 45,
+     "top": 1100,
+     "right": 1035,
+     "bottom": 1283
+    },
+    "description": "post"
+   },
+   {
+    "id": {
+     "screen": 26,
+     "index": 3
+    },
+    "role": "TEXT",
+    "window": 1,
+    "bounds": {
+     "left": 192,
+     "top": 1131,
+     "right": 318,
+     "bottom": 1193
+    },
+    "parent": 2,
+    "text": "post",
+    "description": "post"
+   },
+   {
+    "id": {
+     "screen": 26,
+     "index": 4
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 45,
+     "top": 1782,
+     "right": 1035,
+     "bottom": 1906
+    },
+    "description": "Continue",
+    "childText": "…",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 26,
+     "index": 5
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 45,
+     "top": 1940,
+     "right": 1035,
+     "bottom": 2064
+    },
+    "description": "Cancel",
+    "childText": "…",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 26,
+     "index": 6
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 39,
+     "top": 147,
+     "right": 140,
+     "bottom": 271
+    },
+    "description": "Back",
+    "clickable": true
+   }
+  ],
+  "tapArea": {
+   "left": 0,
+   "top": 80,
+   "right": 1080,
+   "bottom": 2298
+  },
+  "swipeArea": {
+   "left": 84,
+   "top": 114,
+   "right": 996,
+   "bottom": 2250
+  }
+ },
+ "asks": [
+  4
+ ],
+ "free": [
+  6
+ ]
+}
