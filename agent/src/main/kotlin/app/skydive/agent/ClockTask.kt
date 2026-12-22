@@ -2,6 +2,7 @@ package app.skydive.agent
 
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
+import app.skydive.core.model.UiNode
 import app.skydive.core.safety.GatedPhone
 import app.skydive.core.safety.StepResult
 import kotlinx.coroutines.delay
@@ -29,10 +30,10 @@ class ClockTask(
         if (problem != null) return Outcome(false, "I couldn't set it. $problem")
         val name = name(action)
         repeat(LOOKS) {
-            if (shows(action)) return Outcome(true, "$name is set.")
+            if (shows(action)) return Outcome(true, "Your $name is set.")
             delay(LOOK_MS)
         }
-        return Outcome(false, "I sent the clock $name, but I can't see it. Please check.")
+        return Outcome(false, "The clock accepted your $name, but I can't see it. Please check.")
     }
 
     private suspend fun readable(): Reading {
@@ -46,16 +47,19 @@ class ClockTask(
 
     private suspend fun shows(action: PhoneAction): Boolean {
         val screen = (phone.look() as? Reading.Screen)?.snapshot ?: return false
-        val times = screen.nodes.flatMap { time.findAll("${it.text} ${it.description} ${it.childText}") }
         return when (action) {
             // A running timer has already lost a second. The clock's shortcut buttons show the full time.
-            is PhoneAction.SetTimer -> times.any { seconds(it) in action.seconds - LATE until action.seconds }
-            is PhoneAction.SetAlarm -> times.any { it.value in clockFaces(action) }
+            is PhoneAction.SetTimer ->
+                Countdown.times(screen.nodes).any { it in action.seconds - LATE until action.seconds }
+            is PhoneAction.SetAlarm -> screen.nodes.any { shows(it, clockFaces(action)) }
             else -> false
         }
     }
 
-    private fun seconds(match: MatchResult) = match.value.split(':').fold(0) { sum, part -> sum * SIXTY + part.toInt() }
+    private fun shows(
+        node: UiNode,
+        faces: Set<String>,
+    ) = time.findAll("${node.text} ${node.description} ${node.childText}").any { it.value in faces }
 
     private fun clockFaces(alarm: PhoneAction.SetAlarm): Set<String> {
         val minute = two(alarm.minute)
@@ -67,9 +71,9 @@ class ClockTask(
 
     private fun name(action: PhoneAction): String =
         when (action) {
-            is PhoneAction.SetTimer -> "Your ${duration(action.seconds)} timer"
-            is PhoneAction.SetAlarm -> "Your ${action.hour}:${two(action.minute)} alarm"
-            else -> "That"
+            is PhoneAction.SetTimer -> "${duration(action.seconds)} timer"
+            is PhoneAction.SetAlarm -> "${action.hour}:${two(action.minute)} alarm"
+            else -> "request"
         }
 
     private fun duration(seconds: Int): String {
@@ -83,7 +87,7 @@ class ClockTask(
     }
 
     private companion object {
-        val time = Regex("\\d{1,2}(?::\\d{2}){1,2}")
+        val time = Regex("\\d{1,2}:\\d{2}")
         const val LOOKS = 8
         const val LOOK_MS = 400L
         const val LATE = 15
