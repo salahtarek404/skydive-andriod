@@ -21,6 +21,7 @@ class Connection internal constructor(
     val phone: GatedPhone,
     val pill: StatusPill,
     val box: ConfirmBox,
+    val card: AnswerCard,
     val scope: CoroutineScope,
     private val pressHome: () -> Unit,
 ) {
@@ -55,7 +56,14 @@ class SkydiveService : AccessibilityService() {
         val box = ConfirmBox(this)
         val phone = GatedPhone(AccessibilityDriver(this, reader, fresh, asking = { box.open }), gate)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        active.value = Connection(phone, StatusPill(this), box, scope) { performGlobalAction(GLOBAL_ACTION_HOME) }
+        active.value =
+            Connection(
+                phone,
+                StatusPill(this),
+                box,
+                AnswerCard(this),
+                scope,
+            ) { performGlobalAction(GLOBAL_ACTION_HOME) }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
@@ -73,6 +81,7 @@ class SkydiveService : AccessibilityService() {
         active.value?.let {
             it.scope.cancel()
             it.pill.remove()
+            it.card.remove()
         }
         active.value = null
     }

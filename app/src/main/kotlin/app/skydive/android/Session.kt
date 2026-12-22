@@ -181,14 +181,13 @@ class Session(
                         loop.run(task).also { if (it.finished) keep(loop.routine()) }
                     }
                 }
+            // An answer too long for the pill gets its own card, which stays until the owner closes it.
+            val report = outcome.message.isReport()
+            if (report) connection.card.show(outcome.message)
             user.say(outcome.message)
             log(times.summary())
             delay(LAST_WORDS_MS)
-            // An answer too long for the pill is left on Skydive's own screen to read.
-            if (outcome.message.isReport()) {
-                returnToApp()
-                return@start
-            }
+            if (report) return@start
             if (routine == null && outcome.finished && lastSteps != null) offerToSave(connection, user, show)
         }
         job?.invokeOnCompletion { microphone.close() }
@@ -269,6 +268,7 @@ class Session(
         job =
             connection.scope.launch {
                 try {
+                    connection.card.hide()
                     connection.pill.show("Starting", ::stop)
                     work()
                 } finally {
