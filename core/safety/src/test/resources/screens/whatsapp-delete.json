@@ -1,0 +1,280 @@
+{
+ "screen": {
+  "id": 29,
+  "packageName": "com.whatsapp",
+  "windows": [
+   {
+    "packageName": "com.whatsapp",
+    "bounds": {
+     "left": 0,
+     "top": 0,
+     "right": 1080,
+     "bottom": 2340
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": {
+     "screen": 29,
+     "index": 0
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 0,
+     "top": 91,
+     "right": 158,
+     "bottom": 226
+    },
+    "description": "Back",
+    "resourceName": "action_mode_close_button",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 1
+    },
+    "role": "TEXT",
+    "window": 0,
+    "bounds": {
+     "left": 203,
+     "top": 112,
+     "right": 230,
+     "bottom": 205
+    },
+    "text": "…",
+    "resourceName": "action_bar_title"
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 2
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 423,
+     "top": 91,
+     "right": 559,
+     "bottom": 226
+    },
+    "description": "Reply",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 3
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 559,
+     "top": 91,
+     "right": 695,
+     "bottom": 226
+    },
+    "description": "Star message",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 4
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 695,
+     "top": 91,
+     "right": 831,
+     "bottom": 226
+    },
+    "description": "Delete",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 5
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 831,
+     "top": 91,
+     "right": 967,
+     "bottom": 226
+    },
+    "description": "Forward",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 6
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 967,
+     "top": 91,
+     "right": 1080,
+     "bottom": 226
+    },
+    "description": "More options",
+    "resourceName": "menuitem_overflow",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 7
+    },
+    "role": "LIST",
+    "window": 0,
+    "bounds": {
+     "left": 0,
+     "top": 238,
+     "right": 1080,
+     "bottom": 2142
+    },
+    "scrollable": true,
+    "resourceName": "list"
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 8
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 0,
+     "top": 626,
+     "right": 1080,
+     "bottom": 1076
+    },
+    "parent": 7,
+    "resourceName": "conversation_row_sticker",
+    "childText": "…",
+    "selected": true,
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 9
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 23,
+     "top": 2151,
+     "right": 897,
+     "bottom": 2287
+    },
+    "resourceName": "input_layout",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 10
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 23,
+     "top": 2151,
+     "right": 158,
+     "bottom": 2286
+    },
+    "parent": 9,
+    "description": "Emoji, GIFs and stickers",
+    "resourceName": "emoji_picker_btn",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 11
+    },
+    "role": "FIELD",
+    "window": 0,
+    "bounds": {
+     "left": 158,
+     "top": 2169,
+     "right": 761,
+     "bottom": 2267
+    },
+    "parent": 9,
+    "hint": "Message",
+    "resourceName": "entry",
+    "editable": true,
+    "focused": true,
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 12
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 761,
+     "top": 2151,
+     "right": 897,
+     "bottom": 2286
+    },
+    "parent": 9,
+    "description": "Attach",
+    "resourceName": "input_attach_button",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 29,
+     "index": 13
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 919,
+     "top": 2148,
+     "right": 1054,
+     "bottom": 2283
+    },
+    "description": "Send",
+    "resourceName": "send",
+    "clickable": true
+   }
+  ],
+  "tapArea": {
+   "left": 0,
+   "top": 80,
+   "right": 1080,
+   "bottom": 2298
+  },
+  "swipeArea": {
+   "left": 84,
+   "top": 114,
+   "right": 996,
+   "bottom": 2250
+  }
+ },
+ "asks": [
+  4,
+  13
+ ],
+ "free": [
+  0,
+  2,
+  10,
+  11,
+  12
+ ]
+}
