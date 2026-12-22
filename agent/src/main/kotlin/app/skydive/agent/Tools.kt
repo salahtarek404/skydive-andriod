@@ -39,6 +39,10 @@ sealed interface Step {
 
     data object Wait : Step
 
+    data class Script(
+        val steps: List<ScriptStep>,
+    ) : Step
+
     /** Something the model keeps for later. Older screens are forgotten, its own calls are not. */
     data class Note(
         val text: String,
@@ -131,6 +135,12 @@ object Tools {
                 "minute" to integer("The minute, 0 to 59."),
             ),
             tool(
+                "run_steps",
+                "Do several steps in a row without waiting to see each screen. Only for steps you are sure of. " +
+                    "It stops at the first step whose element isn't there, and then you get the screen.",
+                "steps" to steps(),
+            ),
+            tool(
                 "note",
                 "Keep something you will need later, such as an address, a price or what a message said. " +
                     "Screens you have left are forgotten.",
@@ -188,6 +198,30 @@ object Tools {
         put("description", description)
     }
 
+    private fun steps() =
+        buildJsonObject {
+            put("type", "array")
+            put("description", "Up to $MAX_STEPS steps, in order.")
+            putJsonObject("items") {
+                put("type", "object")
+                putJsonObject("properties") {
+                    put("action", choice(ScriptStep.Does.entries.map { it.name.lowercase() }))
+                    put(
+                        "target",
+                        string(
+                            "The exact words on the button or field to use, or the app's name for open_app. " +
+                                "Empty for scrolling, back, or the only text field.",
+                        ),
+                    )
+                    put("text", string("What to type, for type and search. Otherwise empty."))
+                }
+                put("required", JsonArray(listOf("action", "target", "text").map(::JsonPrimitive)))
+                put("additionalProperties", false)
+            }
+        }
+
+    const val MAX_STEPS = 16
+
     private fun choice(values: List<String>) =
         buildJsonObject {
             put("type", "string")
@@ -198,6 +232,8 @@ object Tools {
 /** Checks a call and turns it into a [Step]. The safety gate still reviews every action after this. */
 class ToolParser(
     private val people: People = People(null),
+    /** Installed apps with names like one that wasn't found. */
+    private val similarApps: (name: String) -> List<String> = { emptyList() },
     private val findApp: (name: String) -> String?,
 ) {
     private class Bad(
@@ -241,6 +277,7 @@ class ToolParser(
             "open_settings" -> Step.Act(PhoneAction.OpenSettings(choice(call, "page", SettingsPage.entries)))
             "set_timer" -> Step.Act(PhoneAction.SetTimer(seconds(call)))
             "set_alarm" -> Step.Act(PhoneAction.SetAlarm(number(call, "hour"), number(call, "minute")))
+            "run_steps" -> Step.Script(script(call))
             "note" -> Step.Note(words(call, "text"))
             "wait" -> Step.Wait
             "say" -> Step.Say(text(call, "text"))
@@ -248,6 +285,17 @@ class ToolParser(
             "finish" -> Step.Finish(text(call, "summary"), flag(call, "worked"), optional(call, "evidence"))
             else -> throw Bad("There is no tool called ${call.name.take(MAX_NAME)}.")
         }
+
+    private fun script(call: ToolCall): List<ScriptStep> {
+        val given = call.input["steps"] as? JsonArray ?: throw Bad("steps must be a list.")
+        if (given.size !in 1..Tools.MAX_STEPS) throw Bad("Send 1 to ${Tools.MAX_STEPS} steps.")
+        return given.map { item ->
+            val fields = item as? JsonObject ?: JsonObject(emptyMap())
+            val step = ToolCall(call.id, call.name, fields)
+            val does = choice(step, "action", ScriptStep.Does.entries)
+            ScriptStep(does, optional(step, "target"), optional(step, "text"))
+        }
+    }
 
     private fun tapPoint(
         call: ToolCall,
@@ -327,7 +375,11 @@ class ToolParser(
         }
 
     private fun app(name: String) =
-        findApp(name) ?: throw Bad("No single installed app matches “${name.take(MAX_NAME)}”.")
+        findApp(name) ?: run {
+            val near = similarApps(name)
+            val hint = if (near.isEmpty()) "" else " Close names: ${near.joinToString()}."
+            throw Bad("No single installed app matches “${name.take(MAX_NAME)}”.$hint")
+        }
 
     private companion object {
         const val MAX_NAME = 40

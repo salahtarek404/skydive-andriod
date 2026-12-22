@@ -19,6 +19,12 @@ class AppCatalogTest {
     }
 
     @Test
+    fun `suggests apps with a name like the missing one`() {
+        assertEquals(listOf("Messages", "Messenger"), AppCatalog.near(apps, "messaging"))
+        assertEquals(emptyList<String>(), AppCatalog.near(apps, "tv"))
+    }
+
+    @Test
     fun `never guesses between several apps`() {
         assertNull(find("mess"))
         assertNull(find("google"))

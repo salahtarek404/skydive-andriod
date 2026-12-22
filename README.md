@@ -78,5 +78,7 @@ On Windows, use `gradlew.bat`.
 ## Licence
 
 Apache-2.0. Parts are ported from skydive-ios and cell-use (Apache-2.0) and adapted from
-[Diva](https://github.com/vardan9674/Diva-opensource) (MIT). See [NOTICE](NOTICE) and [licenses](licenses).
+[Diva](https://github.com/vardan9674/Diva-opensource) (MIT). The ideas of
+planning several steps at once and of pasting when a field refuses text came from reading
+[Musedive](https://github.com/notef-neighbor/musedive-android) (Apache-2.0); none of its code is copied. See [NOTICE](NOTICE) and [licenses](licenses).
 This project is not affiliated with OpenAI, Google or Anthropic.

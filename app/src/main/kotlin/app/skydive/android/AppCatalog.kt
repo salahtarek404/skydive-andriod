@@ -35,5 +35,22 @@ object AppCatalog {
             ?: apps.singleOrNull { wanted in simple(it.name) }
     }
 
+    /** Names that share a word or its start with [name], to suggest when none matched. */
+    fun near(
+        apps: List<InstalledApp>,
+        name: String,
+    ): List<String> {
+        val starts =
+            name
+                .lowercase()
+                .split(' ')
+                .filter { it.length >= START }
+                .map { it.take(START) }
+        return apps.map { it.name }.filter { app -> starts.any { it in simple(app) } }.take(SUGGESTED)
+    }
+
+    private const val START = 3
+    private const val SUGGESTED = 5
+
     private fun simple(name: String) = name.lowercase().filter(Char::isLetterOrDigit)
 }

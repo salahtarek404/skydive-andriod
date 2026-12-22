@@ -9,6 +9,8 @@ package app.skydive.device.accessibility
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Path
 import android.os.Bundle
@@ -160,7 +162,8 @@ internal class AccessibilityDriver(
         val before = info.text?.toString().orEmpty()
         val arguments = Bundle()
         arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
-        if (!info.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)) return "The field refused the text."
+        val set = info.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)
+        if (!set && !paste(info, text)) return "The field refused the text."
         repeat(TYPE_CHECKS) {
             delay(POLL_MS)
             if (!info.refresh()) return null // The app replaced the field, for example with results.
@@ -172,6 +175,27 @@ internal class AccessibilityDriver(
             }
         }
         return if (text.isEmpty()) "The field didn't clear." else "The field doesn't show the text."
+    }
+
+    /**
+     * For fields that won't take text directly. It goes through the clipboard, which is emptied afterwards so
+     * that the words don't stay there. The gate has already refused private fields.
+     */
+    private suspend fun paste(
+        info: AccessibilityNodeInfo,
+        text: String,
+    ): Boolean {
+        if (text.isEmpty()) return false
+        val clipboard = service.getSystemService(ClipboardManager::class.java)
+        val all = Bundle()
+        all.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_START_INT, 0)
+        all.putInt(AccessibilityNodeInfo.ACTION_ARGUMENT_SELECTION_END_INT, info.text?.length ?: 0)
+        info.performAction(AccessibilityNodeInfo.ACTION_SET_SELECTION, all)
+        clipboard.setPrimaryClip(ClipData.newPlainText("", text))
+        val pasted = info.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+        delay(POLL_MS)
+        clipboard.clearPrimaryClip()
+        return pasted
     }
 
     private fun submit(info: AccessibilityNodeInfo): String? {
@@ -197,6 +221,7 @@ internal class AccessibilityDriver(
             }
         for (node in candidates) {
             val info = live(node, screen) ?: continue
+            if (target == null && movesAcross(direction, info)) continue
             val action = info.actionList.firstOrNull { it.id in wanted } ?: continue
             return result(info.performAction(action.id), "There is nothing more to scroll.")
         }
@@ -205,6 +230,19 @@ internal class AccessibilityDriver(
         if (!vertical || target != null) return "That can't be scrolled this way."
         val swipe = GestureRules.scroll(direction, screen.snapshot.swipeArea)
         return result(gesture(listOf(swipe.from, swipe.to), swipe.durationMs), "The scroll was interrupted.")
+    }
+
+    private fun movesAcross(
+        direction: ScrollDirection,
+        info: AccessibilityNodeInfo,
+    ): Boolean {
+        if (direction != ScrollDirection.UP && direction != ScrollDirection.DOWN) return false
+        return sidewaysOnly(
+            info.className?.toString().orEmpty(),
+            info.actionList.map { it.id }.toSet(),
+            scrollActions(ScrollDirection.LEFT) + scrollActions(ScrollDirection.RIGHT),
+            setOf(AccessibilityAction.ACTION_SCROLL_UP.id, AccessibilityAction.ACTION_SCROLL_DOWN.id),
+        )
     }
 
     private fun scrollActions(direction: ScrollDirection): Set<Int> =

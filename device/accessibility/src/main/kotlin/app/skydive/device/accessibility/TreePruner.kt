@@ -68,7 +68,11 @@ class TreePruner(
         searchKeyIn: String? = null,
     ): PrunedScreen {
         val pass = Pass(id, windows.map { it.packageName == searchKeyIn })
-        windows.forEachIndexed { index, window -> pass.walk(window.root, index, window.bounds, null, false, 0) }
+        windows.forEachIndexed { index, window ->
+            // Windows come from the top down. What an app's own pop-up covers can't be seen or tapped.
+            pass.covers = windows.take(index).filter { it.packageName == window.packageName }.map { it.bounds }
+            pass.walk(window.root, index, window.bounds, null, false, 0)
+        }
         val snapshot =
             ScreenSnapshot(
                 id = id,
@@ -89,6 +93,7 @@ class TreePruner(
         val nodes = mutableListOf<UiNode>()
         val sources = mutableListOf<RawNode>()
         var truncated = false
+        var covers = emptyList<Bounds>()
         private var visited = 0
 
         /** [named] is true inside a button that already lists its contents. */
@@ -106,7 +111,8 @@ class TreePruner(
             }
             if (!raw.visible) return
             val bounds = raw.bounds.intersect(windowBounds)
-            val node = if (bounds.isEmpty) null else describe(raw, window, bounds, parent)
+            val hidden = bounds.isEmpty || covers.any { it.intersect(bounds) == bounds }
+            val node = if (hidden) null else describe(raw, window, bounds, parent)
             val keep = node != null && (node.interactive() || (!named && node.label.isNotEmpty()))
             if (keep) {
                 nodes += checkNotNull(node)

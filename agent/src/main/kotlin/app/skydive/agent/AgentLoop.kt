@@ -4,6 +4,7 @@ import app.skydive.core.commands.ClockRequest
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
 import app.skydive.core.model.ScreenSnapshot
+import app.skydive.core.model.UiNode
 import app.skydive.core.safety.ConfirmationRequest
 import app.skydive.core.safety.GatedPhone
 import app.skydive.core.safety.Picture
@@ -13,6 +14,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.util.Base64
 
 /** The person using the phone. */
@@ -149,6 +152,7 @@ class AgentLoop(
         when (val step = tools.parse(call, screen, picture)) {
             is Step.Invalid -> Done(step.reason, isError = true)
             is Step.Finish -> finish(step, screen)
+            is Step.Script -> script(step.steps, screen)
             is Step.Note -> Done("Noted.")
             is Step.Say -> Done("Said.").also { user.say(step.text) }
             is Step.Ask -> Done("The user answered: ${user.ask(step.question)}", stopsBatch = true)
@@ -159,6 +163,65 @@ class AgentLoop(
                 }
             is Step.Act -> act(step, screen)
         }
+
+    /**
+     * Runs steps planned ahead. Each is found on the screen as it is then, and goes through [act] like a single
+     * call, so the same checks and questions apply. The first that doesn't fit ends the run.
+     */
+    private suspend fun script(
+        steps: List<ScriptStep>,
+        first: ScreenSnapshot,
+    ): Done {
+        var screen = first
+        steps.forEachIndexed { index, planned ->
+            if (index > 0) {
+                screen = if (loading) loaded(screen) else readable()
+                loading = false
+            }
+            var node = if (planned.needsElement) planned.find(screen) else null
+            var looks = 0
+            while (planned.needsElement && node == null && looks++ < SCRIPT_LOOKS) {
+                delay(LOOK_EVERY_MS)
+                screen = readable()
+                node = planned.find(screen)
+            }
+            val stopped = "Did $index of ${steps.size} steps. Step ${index + 1} wasn't done: "
+            if (planned.needsElement && node == null) {
+                val missing = "no single element says “${planned.target}”."
+                return Done(stopped + missing, isError = true)
+            }
+            val done = runStep(planned, node, screen)
+            if (done.isError) return Done(stopped + done.text, isError = true)
+        }
+        return Done("Did all ${steps.size} steps. Check the new screen.", stopsBatch = true)
+    }
+
+    private suspend fun runStep(
+        planned: ScriptStep,
+        node: UiNode?,
+        screen: ScreenSnapshot,
+    ): Done {
+        val call =
+            when (planned.does) {
+                ScriptStep.Does.OPEN_APP -> "open_app" to mapOf("name" to JsonPrimitive(planned.target))
+                ScriptStep.Does.BACK -> "global_action" to mapOf("key" to JsonPrimitive("back"))
+                ScriptStep.Does.SCROLL_DOWN -> "scroll" to mapOf("direction" to JsonPrimitive("down"))
+                ScriptStep.Does.SCROLL_UP -> "scroll" to mapOf("direction" to JsonPrimitive("up"))
+                ScriptStep.Does.TAP -> "tap_node" to mapOf("node" to JsonPrimitive(node?.id?.index))
+                ScriptStep.Does.TYPE, ScriptStep.Does.SEARCH ->
+                    "type_text" to
+                        mapOf(
+                            "node" to JsonPrimitive(node?.id?.index),
+                            "text" to JsonPrimitive(planned.text),
+                            "press_enter" to JsonPrimitive(planned.does == ScriptStep.Does.SEARCH),
+                        )
+            }
+        return when (val step = tools.parse(ToolCall("step", call.first, JsonObject(call.second)), screen)) {
+            is Step.Act -> act(step, screen)
+            is Step.Invalid -> Done(step.reason, isError = true)
+            else -> Done("That can't be a step.", isError = true)
+        }
+    }
 
     /** Ends the task. A success counts only when its proof is really on the screen. */
     private fun finish(
@@ -394,6 +457,7 @@ class AgentLoop(
         const val SENT_UNSEEN = "I pressed Send once, but I can't see if it went."
         const val FEW_WORDS = 3
         const val WAIT_MS = 2_000L
+        const val SCRIPT_LOOKS = 8
         const val LOOKS = 20
         const val LOADS = 6
         const val LOAD_EVERY_MS = 400L

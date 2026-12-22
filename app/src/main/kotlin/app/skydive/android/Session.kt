@@ -176,7 +176,10 @@ class Session(
                     clock != null -> timed(ClockTask(connection.phone, user).run(clock), clock)
                     halfless != null -> alarm(connection, user, halfless)
                     else -> {
-                        val parser = ToolParser(people()) { app -> AppCatalog.find(apps, app)?.packageName }
+                        val parser =
+                            ToolParser(people(), { AppCatalog.near(apps, it) }) { app ->
+                                AppCatalog.find(apps, app)?.packageName
+                            }
                         val loop = AgentLoop(times.around(backend), connection.phone, user, parser)
                         loop.run(task).also { if (it.finished) keep(loop.routine()) }
                     }

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.asFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -141,6 +142,48 @@ class AgentLoopTest {
             assertTrue("\"Search\"" in model.seen.last().screen)
             assertTrue(model.ended)
         }
+
+    @Test
+    fun `a planned Send is still asked about, and a no ends the steps`() =
+        runTest {
+            val phone = FakePhone()
+            phone.show(APP, button("Emoji"), button("Send"))
+            var turn = 0
+            val model =
+                ScriptedModel {
+                    listOf(
+                        if (turn++ == 0) {
+                            steps("Emoji", "Send", "Emoji")
+                        } else {
+                            call("finish", "worked" to false, "evidence" to "", "summary" to "Stopped.")
+                        },
+                    )
+                }
+            val user = FakeUser(yes = false)
+            val outcome = AgentLoop(model, phone.gated, user, ToolParser { null }).run("Send it")
+            // The tap before Send happened, Send was asked about, and the no ended everything after it.
+            assertEquals(1, user.asked.size)
+            assertEquals(1, phone.done.size)
+            assertFalse(outcome.finished)
+        }
+
+    private fun steps(vararg taps: String) =
+        ToolCall(
+            "call",
+            "run_steps",
+            JsonObject(
+                mapOf(
+                    "steps" to
+                        JsonArray(
+                            taps.map {
+                                JsonObject(
+                                    mapOf("action" to JsonPrimitive("tap"), "target" to JsonPrimitive(it)),
+                                )
+                            },
+                        ),
+                ),
+            ),
+        )
 
     @Test
     fun `keeps a note and goes on`() =

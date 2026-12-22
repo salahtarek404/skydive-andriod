@@ -78,6 +78,35 @@ class TreePrunerTest {
     }
 
     @Test
+    fun `what the app's own pop-up covers is left out`() {
+        val popUp = Bounds(0, 0, 1000, 500)
+        val screen =
+            TreePruner()
+                .prune(
+                    1,
+                    "com.example",
+                    listOf(
+                        RawWindow("com.example", popUp, Fake(bounds = popUp, inside = listOf(Fake(text = "Close")))),
+                        RawWindow(
+                            "com.example",
+                            area,
+                            Fake(
+                                bounds = area,
+                                inside =
+                                    listOf(
+                                        Fake(text = "Under it"),
+                                        Fake(text = "Below it", bounds = Bounds(0, 600, 100, 700)),
+                                    ),
+                            ),
+                        ),
+                    ),
+                    area,
+                    area,
+                ).snapshot
+        assertEquals(listOf("Close", "Below it"), screen.nodes.map { it.text })
+    }
+
+    @Test
     fun `password contents can't be read by any route`() {
         val fields =
             listOf(
