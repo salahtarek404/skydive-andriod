@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Skydive</string>
+    <string name="intro">This early version proves that Skydive can tap and type in your apps. There is no voice or AI yet, and nothing leaves your phone.</string>
+
+    <string name="setup_title">Set up</string>
+    <string name="setup_on">Screen access is on.</string>
+    <string name="setup_off">Skydive needs Android’s accessibility access to read the screen and tap for you.</string>
+    <string name="setup_open">Turn on screen access</string>
+    <string name="setup_find">In the list, choose Skydive and switch it on.</string>
+    <string name="setup_restricted">Is the switch greyed out? Android 13 and later block it for apps installed outside the Play Store. Try the switch once, then open App info, tap ⋮ at the top right and choose Allow restricted settings.</string>
+    <string name="setup_advanced">On Android 17, Advanced Protection can block this access completely. Skydive can’t work while it is on.</string>
+    <string name="setup_info">Open App info</string>
+
+    <string name="test_title">Test taps and typing</string>
+    <string name="test_intro">Skydive opens each app you pick, taps its search box, types “skydive test”, clears it and leaves. It never presses Enter or sends anything. Keep the phone unlocked and don’t touch it while it runs.</string>
+    <string name="test_run">Start test</string>
+    <string name="test_stop">Stop test</string>
+    <string name="test_need_access">Turn on screen access first.</string>
+    <string name="test_none">None of the apps this test knows are installed.</string>
+    <string name="test_passed">Passed in %1$d of %2$d apps. Phase 0 needs five.</string>
+    <string name="test_done">Passed in %1$d of %2$d apps. That meets the Phase 0 goal of five.</string>
+    <string name="test_share">Share results</string>
+    <string name="test_waiting">Waiting</string>
+    <string name="test_running">Testing</string>
+
+    <string name="command_title">Try commands</string>
+    <string name="command_intro">One command per line, such as “open Settings”, “tap Display”, “scroll down”, “type hello”, “back” or “home”. Skydive stops at anything risky, such as Send or Delete. Asking for your yes comes in a later version.</string>
+    <string name="command_label">Commands</string>
+    <string name="command_run">Run commands</string>
+
+    <string name="about_title">About</string>
+    <string name="about_text">Skydive %1$s. Independent project, not affiliated with OpenAI, Google or Anthropic. It includes rules ported from skydive-ios and cell-use (Copyright 2026 Raynan Wuyep and contributors, Apache-2.0) and code adapted from Diva (Copyright 2026 Vaardan Chennupati, MIT).</string>
+    <string name="about_licenses">Show licences</string>
+    <string name="about_hide">Hide licences</string>
+</resources>

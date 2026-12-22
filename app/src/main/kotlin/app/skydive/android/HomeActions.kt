@@ -1,0 +1,11 @@
+package app.skydive.android
+
+/** What the buttons on [HomeScreen] do. */
+class HomeActions(
+    val openAccessibility: () -> Unit,
+    val openAppInfo: () -> Unit,
+    val runTest: (List<InstalledApp>) -> Unit,
+    val stop: () -> Unit,
+    val share: (String) -> Unit,
+    val runCommands: (List<String>) -> Unit,
+)
