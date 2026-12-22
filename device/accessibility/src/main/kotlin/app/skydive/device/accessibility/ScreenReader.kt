@@ -6,6 +6,7 @@ package app.skydive.device.accessibility
 
 import android.accessibilityservice.AccessibilityService
 import android.graphics.Rect
+import android.os.Build
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityNodeInfo
@@ -35,6 +36,9 @@ internal class ScreenReader(
     )
 
     fun read(): Result {
+        // Android keeps a copy of the screen and trusts apps to report every change. Some don't, and the
+        // safety gate has to see what is really there.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) service.clearCache()
         val all = service.windows.sortedByDescending { it.layer }
         val areas = areas(all)
         val found = mutableListOf<Found>()

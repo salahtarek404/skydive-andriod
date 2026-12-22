@@ -146,6 +146,7 @@ internal class AccessibilityDriver(
         text: String,
     ): String? {
         if (!info.isFocused) info.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val before = info.text?.toString().orEmpty()
         val arguments = Bundle()
         arguments.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text)
         if (!info.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, arguments)) return "The field refused the text."
@@ -153,8 +154,11 @@ internal class AccessibilityDriver(
             delay(POLL_MS)
             if (!info.refresh()) return null // The app replaced the field, for example with results.
             val shown = if (info.isShowingHintText) "" else info.text?.toString().orEmpty()
-            // Some apps report the placeholder of an empty field as its text.
-            if (shown == text || (text.isEmpty() && shown == info.hintText?.toString())) return null
+            if (shown == text ||
+                (text.isEmpty() && ClearedField.isPlaceholder(before, shown, info.hintText))
+            ) {
+                return null
+            }
         }
         return if (text.isEmpty()) "The field didn't clear." else "The field doesn't show the text."
     }

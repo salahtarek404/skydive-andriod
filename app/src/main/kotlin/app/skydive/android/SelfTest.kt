@@ -24,17 +24,22 @@ data class AppResult(
  */
 class SelfTest(
     private val phone: GatedPhone,
+    private val clock: () -> Long = { System.nanoTime() / NANOS_PER_MS },
 ) {
+    /** Steps that took long and why, to find out where a test hangs. */
+    private val slow = mutableListOf<String>()
+
     private class Problem(
         override val message: String,
     ) : Exception(message)
 
     suspend fun check(app: InstalledApp): AppResult {
+        slow.clear()
         val result =
             try {
-                AppResult(app, true, checkSearchBox(app))
+                AppResult(app, true, (listOf(checkSearchBox(app)) + slow).joinToString(" "))
             } catch (problem: Problem) {
-                AppResult(app, false, problem.message)
+                AppResult(app, false, (listOf(problem.message) + slow).joinToString(" "))
             }
         leave()
         return result
@@ -125,14 +130,19 @@ class SelfTest(
         pick: (ScreenSnapshot) -> UiNode?,
         action: (NodeId) -> PhoneAction,
     ): UiNode {
+        val started = clock()
+        var reason = "to see it"
         repeat(TRIES) {
             val screen = waitFor(app, failure) { pick(it) != null }
             val target = checkNotNull(pick(screen))
             val step = phone.perform(action(target.id), screen).steps.single()
             if (step is StepResult.Refused && step.rule in passing) {
+                reason = "after “${step.reason}”"
                 // The gate allows a limited number of actions a minute, so a long test has to pause.
                 delay(if (step.rule == Rule.RATE_LIMIT) RATE_PAUSE_MS else LOOK_EVERY_MS)
             } else {
+                val seconds = (clock() - started) / MS_PER_SECOND
+                if (seconds >= SLOW_SECONDS) slow += "Slow: waited $seconds s $reason."
                 step.problem()?.let { throw Problem(it) }
                 return target
             }
@@ -178,6 +188,9 @@ class SelfTest(
 
     companion object {
         const val SAMPLE = "skydive test"
+        private const val NANOS_PER_MS = 1_000_000L
+        private const val MS_PER_SECOND = 1_000L
+        private const val SLOW_SECONDS = 3L
         private const val MAX_TAPS = 3
         private const val TRIES = 8
         private const val RATE_PAUSE_MS = 10_000L

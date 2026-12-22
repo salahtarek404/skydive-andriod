@@ -42,6 +42,17 @@ class SelfTestTest {
         }
 
     @Test
+    fun `says which step was slow`() =
+        runTest {
+            val phone = searchable()
+            phone.problems += listOf(null, PhoneDriver.STALE)
+            var time = 0L
+            val result = SelfTest(phone.gated) { time.also { time += 5_000 } }.check(notes)
+            assertTrue(result.passed)
+            assertTrue(result.detail, "Slow: waited 5 s after “${PhoneDriver.STALE}”." in result.detail)
+        }
+
+    @Test
     fun `fails when the typed text never shows up`() =
         runTest {
             val phone =
