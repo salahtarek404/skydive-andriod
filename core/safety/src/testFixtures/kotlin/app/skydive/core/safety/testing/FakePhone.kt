@@ -1,4 +1,4 @@
-package app.skydive.android
+package app.skydive.core.safety.testing
 
 import app.skydive.core.model.Bounds
 import app.skydive.core.model.GlobalKey
@@ -15,12 +15,12 @@ import app.skydive.core.safety.GatedPhone
 import app.skydive.core.safety.PhoneDriver
 import app.skydive.core.safety.SafetyGate
 
-internal const val HOME = "com.example.launcher"
-internal const val APP = "com.example.notes"
+const val HOME = "com.example.launcher"
+const val APP = "com.example.notes"
 private val full = Bounds(0, 0, 1000, 2000)
 
 /** A pretend phone behind the real safety gate. [react] says what each app does when touched. */
-internal class FakePhone(
+class FakePhone(
     var front: String = HOME,
     var nodes: List<UiNode> = listOf(button("Apps")),
     private val react: FakePhone.(PhoneAction, UiNode?) -> Unit = { _, _ -> },
@@ -84,9 +84,9 @@ internal class FakePhone(
 
 private fun node(role: Role) = UiNode(id = NodeId(0, 0), role = role, window = 0, bounds = full, clickable = true)
 
-internal fun button(text: String) = node(Role.BUTTON).copy(text = text)
+fun button(text: String) = node(Role.BUTTON).copy(text = text)
 
-internal fun field(
+fun field(
     hint: String,
     text: String = "",
     focused: Boolean = false,
