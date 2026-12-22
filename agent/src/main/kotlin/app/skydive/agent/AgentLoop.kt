@@ -217,6 +217,11 @@ class AgentLoop(
                 accepted = "The clock accepted your timer. "
             }
             if (step.action is PhoneAction.SetAlarm) accepted = "The clock accepted your alarm. "
+            if (step.action is PhoneAction.OpenLink &&
+                step.action.app == Shortcuts.SearchIn.MAPS.app
+            ) {
+                accepted = "Maps got your request. "
+            }
             loading = step.search != null || opens(step.action)
             step.search?.let { lastSearch = Search(it.trim().lowercase(), null) }
         }
