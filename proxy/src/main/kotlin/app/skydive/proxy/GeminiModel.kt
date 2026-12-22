@@ -46,9 +46,9 @@ class GeminiModel(
     /** The first is used until it is too slow, too busy or used up. Then the next takes over the task. */
     private val models: List<String> = DEFAULT_MODELS,
     private val server: String = "https://generativelanguage.googleapis.com",
-    private val patience: Duration = Duration.ofSeconds(7),
+    private val patience: Duration = Duration.ofSeconds(10),
     /** How long a model may think before the next one is asked as well. */
-    private val headStart: Duration = Duration.ofMillis(3500),
+    private val headStart: Duration = Duration.ofSeconds(7),
     /** The longest the last model gets for one request. A request that hangs is better asked again. */
     private val lastPatience: Duration = Duration.ofSeconds(12),
 ) : Model {
@@ -197,7 +197,9 @@ class GeminiModel(
             putJsonObject("toolConfig") { putJsonObject("functionCallingConfig") { put("mode", "VALIDATED") } }
             putJsonObject("generationConfig") {
                 put("maxOutputTokens", MAX_OUTPUT)
-                putJsonObject("thinkingConfig") { put("thinkingLevel", "LOW") }
+                // The Lite models answer fastest at their lowest level. The others don't offer it.
+                val thinking = if (model.endsWith("-lite")) "MINIMAL" else "LOW"
+                putJsonObject("thinkingConfig") { put("thinkingLevel", thinking) }
             }
         }
 
@@ -280,13 +282,14 @@ class GeminiModel(
         // The last model gets longer, because there is none after it.
         val last = model == models.last()
         val left = Duration.ofMillis(maxOf(deadline - started, 1))
+        val sent = body.toString()
         val request =
             HttpRequest
                 .newBuilder(URI("$server/v1beta/models/$model:generateContent"))
                 .timeout(minOf(left, if (last) lastPatience else patience))
                 .header("Content-Type", "application/json")
                 .header("x-goog-api-key", key)
-                .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
+                .POST(HttpRequest.BodyPublishers.ofString(sent))
                 .build()
         var result = "no answer"
         try {
@@ -305,7 +308,7 @@ class GeminiModel(
         } catch (error: IOException) {
             return Outcome.Failed("The server can't reach the AI.", tryOther = false, cause = error)
         } finally {
-            log.info("{}: {} after {} ms", model, result, now() - started)
+            log.info("{}: {} after {} ms, {} characters sent", model, result, now() - started, sent.length)
         }
     }
 
@@ -332,7 +335,7 @@ class GeminiModel(
         }
 
     internal companion object {
-        val DEFAULT_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
+        val DEFAULT_MODELS = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
         private const val SIGNATURE = "thoughtSignature"
         private val UNSIGNED = JsonPrimitive("skip_thought_signature_validator")
         private val log = LoggerFactory.getLogger("skydive")

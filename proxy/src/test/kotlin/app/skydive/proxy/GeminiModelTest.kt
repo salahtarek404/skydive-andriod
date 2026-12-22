@@ -198,6 +198,17 @@ class GeminiModelTest {
     }
 
     @Test
+    fun `starts with the quick model at its lowest thinking level`() {
+        assertEquals("gemini-3.5-flash-lite", GeminiModel.DEFAULT_MODELS.first())
+        for ((name, level) in listOf("some-flash-lite" to "MINIMAL", "some-flash" to "LOW")) {
+            answer("""{"functionCall":{"name":"wait","args":{}}}""")
+            runBlocking { model(name).start("Open Maps").step(Observation(emptyList(), "Home")) }
+            val sent = requests.last().at("generationConfig", "thinkingConfig", "thinkingLevel")
+            assertEquals(level, sent.jsonPrimitive.content)
+        }
+    }
+
+    @Test
     fun `asks for a tool after an answer in words, without starting over`() {
         answer("""{"text":"I will look."}""")
         answer("""{"functionCall":{"name":"wait","args":{}}}""")
