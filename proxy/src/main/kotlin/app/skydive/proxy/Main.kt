@@ -15,7 +15,7 @@ private const val DEFAULT_DAILY_TOKENS = 1_000_000L
 
 /**
  * Settings come from the environment:
- * ANTHROPIC_API_KEY, SKYDIVE_DATA (folder), PORT, SKYDIVE_DAILY_TOKENS, SKYDIVE_MODEL, and
+ * GEMINI_API_KEY or a Claude key in ANTHROPIC_API_KEY, SKYDIVE_DATA (folder), PORT, SKYDIVE_DAILY_TOKENS, SKYDIVE_MODEL, and
  * SKYDIVE_BEHIND_TLS=1 for a cloud host that adds HTTPS itself.
  */
 fun main() {
@@ -23,7 +23,7 @@ fun main() {
     val port = env["PORT"]?.toInt() ?: DEFAULT_PORT
     val behindTls = env["SKYDIVE_BEHIND_TLS"] == "1"
     val pairing = Pairing(File(env["SKYDIVE_DATA"] ?: "skydive-data"))
-    val model = ClaudeModel(AnthropicOkHttpClient.fromEnv(), env["SKYDIVE_MODEL"] ?: ClaudeModel.DEFAULT_MODEL)
+    val model = model(env)
     val sessions = Sessions(model, env["SKYDIVE_DAILY_TOKENS"]?.toLong() ?: DEFAULT_DAILY_TOKENS)
 
     if (!behindTls) show(pairing, port)
@@ -42,6 +42,18 @@ fun main() {
             ) { this.port = port }
         }
     }.start(wait = true)
+}
+
+/** Uses Gemini only when its key is the only one. Claude can also use a sign-in instead of a key. */
+private fun model(env: Map<String, String>): Model {
+    val gemini = env["GEMINI_API_KEY"]
+    if (gemini.isNullOrBlank() || !env["ANTHROPIC_API_KEY"].isNullOrBlank()) {
+        println("Using Claude.")
+        return ClaudeModel(AnthropicOkHttpClient.fromEnv(), env["SKYDIVE_MODEL"] ?: ClaudeModel.DEFAULT_MODEL)
+    }
+    println("Using Gemini. On its free tier, Google may use what you send to improve its products, and people may")
+    println("read it. That includes the words on your phone's screen, so don't use it with private apps.")
+    return GeminiModel(gemini.trim(), env["SKYDIVE_MODEL"] ?: GeminiModel.DEFAULT_MODEL)
 }
 
 private fun show(

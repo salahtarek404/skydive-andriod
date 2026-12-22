@@ -3,7 +3,7 @@
 A voice-controlled phone agent for Android, based on [skydive-ios](https://github.com/WolfCustoms-Agent/skydive-ios).
 
 **Status: Phase 1 in progress.** You can type or speak a task. The app sends the words on the screen to your
-own small server, which asks Claude what to do next. Screenshots aren't used yet.
+own small server, which asks Gemini or Claude what to do next. Screenshots aren't used yet.
 
 ## Safety
 
@@ -18,7 +18,7 @@ the gate can create one, so no other code can skip these rules:
 ## Server
 
 The API key stays on the server and never reaches the phone. To run it on a Windows PC, unpack
-`skydive-server.zip`, open `start.cmd` and paste your Claude API key. It needs Java 17 or later and finds the
+`skydive-server.zip`, open `start.cmd` and paste your Gemini or Claude API key. It needs Java 17 or later and finds the
 one in Android Studio. Scan the code it shows with the phone, on the same Wi-Fi, and tap Pair.
 
 The first start creates a pairing code and a certificate in `skydive-data`. Keep that folder private. The app
@@ -26,13 +26,17 @@ accepts only that certificate. The server writes no tasks or screens to disk or 
 
 | Setting | Meaning |
 | --- | --- |
-| `ANTHROPIC_API_KEY` | Your key. `start.cmd` asks for it if it isn't set |
+| `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | Your key. `start.cmd` asks for it if neither is set. Claude is used if both are |
 | `SKYDIVE_DAILY_TOKENS` | Stops the AI after this many tokens a day (1,000,000) |
-| `SKYDIVE_MODEL` | The Claude model (`claude-opus-5-6`, which needs 30-day data retention on your account) |
+| `SKYDIVE_MODEL` | The model: `gemini-3.8-flash`, or `claude-opus-5-6`, which needs 30-day data retention on your account |
 | `SKYDIVE_DATA`, `PORT` | The data folder and the port (8787) |
 | `SKYDIVE_BEHIND_TLS=1` | For a host that adds HTTPS itself. The app refuses servers without HTTPS |
 
-If a safety filter declines a request, the server lets Anthropic retry it on another Claude model.
+On Gemini's free tier, Google may use what you send to improve its products, and
+[people may read it](https://ai.google.dev/gemini-api/terms). That includes the words on your screen, so use it
+only for testing with nothing private.
+
+If a safety filter at Anthropic declines a request, the server lets Anthropic retry it on another Claude model.
 
 ## Build
 
