@@ -1,0 +1,21 @@
+style:
+  LoopWithTooManyJumpStatements:
+    maxJumpCount: 3
+  MagicNumber:
+    active: false
+  ReturnCount:
+    active: false
+  MaxLineLength:
+    active: false
+complexity:
+  TooManyFunctions:
+    active: false
+  LongParameterList:
+    active: false
+  ComplexCondition:
+    threshold: 6
+  CyclomaticComplexMethod:
+    threshold: 25
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']

@@ -1,0 +1,24 @@
+Skydive for Android
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+This product includes command validation rules and tests ported to Kotlin from
+skydive-ios (https://github.com/WolfCustoms-Agent/skydive-ios), which is built on
+cell-use. Its notice is reproduced here and in licenses/cell-use-NOTICE.txt:
+
+  cell-use
+  Copyright 2026 Raynan Wuyep and cell-use contributors.
+
+  Original project code is licensed under the Apache License, Version 2.0.
+  Third-party components retain their own licenses and copyright notices.
+
+This product includes code adapted from Diva
+(https://github.com/vardan9674/Diva-opensource), used under the MIT License:
+
+  Copyright (c) 2026 Vaardan Chennupati
+
+The full text is in licenses/Diva-MIT.txt. Files adapted from either project say
+so in a comment at the top.
+
+Skydive for Android does not use artwork from either project. It has no
+affiliation with OpenAI, Google or Anthropic.
