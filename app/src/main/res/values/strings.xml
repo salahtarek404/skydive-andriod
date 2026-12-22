@@ -28,6 +28,12 @@
     <string name="task_online_detail">Off: your voice stays on this phone. On: if the phone can’t recognise speech by itself, its speech service may send your voice to its maker.</string>
     <string name="task_note">Skydive asks out loud before it sends, pays or deletes, and only a spoken yes counts. Without the microphone, the answer is always no.</string>
 
+    <string name="block_title">Blocked apps</string>
+    <string name="block_intro">Banking, payment, password and authenticator apps are always blocked. Add any other app by its name here. Skydive then never reads or touches it.</string>
+    <string name="block_label">App name</string>
+    <string name="block_add">Block app</string>
+    <string name="block_remove">Remove</string>
+
     <string name="test_title">Test taps and typing</string>
     <string name="test_intro">Skydive opens each app you pick, taps its search box, types “skydive test”, clears it and leaves. If an app opens on another page, it goes back or closes a pop-up first. It never presses Continue or Agree, and never presses Enter or sends anything. Keep the phone unlocked and don’t touch it while it runs.</string>
     <string name="test_run">Start test</string>

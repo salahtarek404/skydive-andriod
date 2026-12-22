@@ -7,4 +7,5 @@ data class LinkState(
     val onlineSpeech: Boolean,
     /** A pairing link that was opened from the camera, waiting for the user's tap. */
     val offered: String,
+    val blocked: Set<String> = emptySet(),
 )

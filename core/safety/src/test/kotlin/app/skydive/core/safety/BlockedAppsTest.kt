@@ -38,7 +38,13 @@ class BlockedAppsTest {
     }
 
     @Test
-    fun `blocks apps the user adds`() {
+    fun `blocks apps the user adds, by package or by name, and changes apply at once`() {
         assertTrue(BlockedApps(setOf("com.example.diary")).isBlocked("com.example.diary"))
+        assertTrue(BlockedApps(setOf("my diary")).isBlocked("com.example.x", "My Diary"))
+        var list = emptySet<String>()
+        val apps = BlockedApps { list }
+        assertFalse(apps.isBlocked("com.example.diary", "Diary"))
+        list = setOf("diary")
+        assertTrue(apps.isBlocked("com.example.diary", "Diary"))
     }
 }

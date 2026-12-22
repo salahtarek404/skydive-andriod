@@ -2,14 +2,18 @@ package app.skydive.core.safety
 
 /** Apps the agent never reads or touches: banks, payments, password managers and authenticators. */
 class BlockedApps(
-    private val added: Set<String> = emptySet(),
+    /** Apps the user added, by package or by name. Read on every check, so a change applies at once. */
+    private val added: () -> Set<String>,
 ) {
+    constructor(added: Set<String> = emptySet()) : this({ added })
+
     fun isBlocked(
         packageName: String,
         appName: String = "",
     ): Boolean {
         val name = packageName.lowercase()
-        if (name in added || name in packages) return true
+        val listed = added()
+        if (name in listed || appName.trim().lowercase() in listed || name in packages) return true
         if (packageWords.any { it in name }) return true
         return appWords.findIn(appName) != null || appWords.findIn(Words.ofResource(name)) != null
     }

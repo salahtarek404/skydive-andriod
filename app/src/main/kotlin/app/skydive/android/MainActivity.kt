@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 HomeScreen(
                     connected = connection != null,
                     state = state,
-                    link = LinkState(stored.server, stored.onlineSpeech, offeredLink),
+                    link = LinkState(stored.server, stored.onlineSpeech, offeredLink, stored.blocked),
                     candidates = SelfTest.candidates(apps),
                     licenses = ::licenses,
                     actions =
@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             allowOnlineSpeech = settings::allowOnlineSpeech,
+                            blockApp = settings::block,
+                            unblockApp = settings::unblock,
                         ),
                 )
             }

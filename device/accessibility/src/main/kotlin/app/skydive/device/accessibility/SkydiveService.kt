@@ -1,6 +1,7 @@
 package app.skydive.device.accessibility
 
 import android.accessibilityservice.AccessibilityService
+import android.content.Context.MODE_PRIVATE
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityEvent
 import app.skydive.core.commands.FreshScreen
@@ -37,7 +38,11 @@ class SkydiveService : AccessibilityService() {
         super.onServiceConnected()
         end()
         val names = AppNames(packageManager)
-        val blocked = BlockedApps()
+        // The app's own settings hold the list the user adds to. Read each time, so a change applies at once.
+        val blocked =
+            BlockedApps {
+                getSharedPreferences("settings", MODE_PRIVATE).getStringSet("blocked_apps", emptySet()).orEmpty()
+            }
         val gate =
             SafetyGate(
                 blockedApps = blocked,
