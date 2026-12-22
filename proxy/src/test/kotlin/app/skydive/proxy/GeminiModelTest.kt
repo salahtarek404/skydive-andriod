@@ -192,6 +192,30 @@ class GeminiModelTest {
     }
 
     @Test
+    fun `stops waiting on a second model that never answers`() {
+        val gemini =
+            GeminiModel(
+                "test-key",
+                listOf("smart", "quick"),
+                "http://127.0.0.1:${api.address.port}",
+                patience = Duration.ofMillis(400),
+                headStart = Duration.ofMillis(100),
+                lastPatience = Duration.ofMillis(200),
+            )
+        val call = """{"functionCall":{"id":"g1","name":"wait","args":{}}}"""
+        repeat(2) { answers.add(SILENT to "") }
+        answer(call)
+        val conversation = gemini.start("Open Maps")
+        val first = runBlocking { conversation.step(Observation(emptyList(), "Home")) }
+        // Even an overloaded first model is then asked again by itself.
+        answers.add(503 to "{}")
+        answer(call)
+        val second = runBlocking { conversation.step(Observation(listOf(ToolResult("g1", "Waited.")), "Home")) }
+        assertEquals(listOf("smart", "smart"), listOf(first.reply.model, second.reply.model))
+        assertEquals(listOf("smart", "quick", "smart", "smart", "smart"), paths.map { it.substringBefore(':') })
+    }
+
+    @Test
     fun `asks the last model again when a request hangs`() {
         val gemini =
             GeminiModel(

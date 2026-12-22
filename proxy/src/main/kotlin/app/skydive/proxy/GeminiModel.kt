@@ -46,7 +46,7 @@ class GeminiModel(
     /** The first is used until it is too slow, too busy or used up. Then the next takes over the task. */
     private val models: List<String> = DEFAULT_MODELS,
     private val server: String = "https://generativelanguage.googleapis.com",
-    private val patience: Duration = Duration.ofSeconds(10),
+    private val patience: Duration = Duration.ofSeconds(20),
     /** How long a model may think before the next one is asked as well. */
     private val headStart: Duration = Duration.ofSeconds(7),
     /** The longest the last model gets for one request. A request that hangs is better asked again. */
@@ -63,6 +63,8 @@ class GeminiModel(
     private val restUntil = ConcurrentHashMap<String, Long>()
 
     override fun start(task: String): Conversation = GeminiConversation(task)
+
+    private fun awake(model: String) = now() >= (restUntil[model] ?: 0)
 
     /** What was sent and what came back. The answer returns unchanged, because Gemini signs parts of it. */
     private class Turn(
@@ -93,7 +95,7 @@ class GeminiModel(
         private val history = mutableListOf<Turn>()
         private val asked = mutableMapOf<String, Asked>()
         private var losses = 0
-        private var current = models.indices.firstOrNull { now() >= (restUntil[models[it]] ?: 0) } ?: models.lastIndex
+        private var current = models.indices.firstOrNull { awake(models[it]) } ?: models.lastIndex
 
         override suspend fun step(observation: Observation): Answer {
             var tokens = 0L
@@ -128,7 +130,7 @@ class GeminiModel(
                     }
                 val left = deadline - now()
                 when {
-                    failure.tryOther && current < models.lastIndex && left > SHORTEST_MS -> {
+                    failure.tryOther && models.getOrNull(current + 1)?.let(::awake) == true && left > SHORTEST_MS -> {
                         restUntil[model] = now() + REST_MS
                         current++
                         log.info("Switching to {} for this task.", models[current])
@@ -155,7 +157,8 @@ class GeminiModel(
                 suspend fun answer(model: String) = model to send(model, body(observation, model), deadline)
                 val main = models[current]
                 val first = async { answer(main) }
-                val backup = models.getOrNull(current + 1)
+                // One that just failed to answer isn't worth waiting for.
+                val backup = models.getOrNull(current + 1)?.takeIf(::awake)
                 val early = if (backup == null) first.await() else withTimeoutOrNull(headStart) { first.await() }
                 if (early != null || backup == null) {
                     losses = 0
@@ -168,12 +171,17 @@ class GeminiModel(
                         second.onAwait { it }
                     }
                 if (winner.second is Outcome.Failed) {
+                    val other = if (winner.first == main) second.await() else first.await()
+                    val failed = listOf(winner, other).firstOrNull { it.first == backup && it.second is Outcome.Failed }
+                    if (failed != null) restUntil[backup] = now() + REST_MS
+                    // With no answer at all, the main model's own reason decides what happens next.
                     winner =
-                        if (winner.first == main) second.await() else first.await()
+                        listOf(winner, other).firstOrNull { it.second is Outcome.Answered }
+                            ?: listOf(winner, other).first { it.first == main }
                 }
                 coroutineContext.cancelChildren()
                 losses = if (winner.first == main) 0 else losses + 1
-                if (losses >= MAX_LOSSES || winner.second is Outcome.Failed) {
+                if (losses >= MAX_LOSSES && winner.second is Outcome.Answered) {
                     restUntil[main] = now() + REST_MS
                     current++
                     losses = 0
@@ -325,7 +333,7 @@ class GeminiModel(
             return Outcome.Failed("The server can't reach the AI.", tryOther = false, cause = error)
         } catch (error: HttpTimeoutException) {
             val slow = "Gemini took too long to answer. Please try again."
-            return Outcome.Failed(slow, tryOther = true, pause = if (last) 0 else null, cause = error)
+            return Outcome.Failed(slow, tryOther = true, pause = 0, cause = error)
         } catch (error: IOException) {
             return Outcome.Failed("The server can't reach the AI.", tryOther = false, cause = error)
         } finally {
