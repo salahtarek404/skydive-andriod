@@ -1,16 +1,27 @@
 package app.skydive.device.accessibility
 
+import android.content.ContentUris
 import android.content.Intent
 import android.net.Uri
 import android.provider.AlarmClock
+import android.provider.ContactsContract
 import android.provider.Settings
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.SettingsPage
+
+/** The kind of row WhatsApp adds to a contact. */
+const val CHAT_ROW = "vnd.android.cursor.item/vnd.com.whatsapp.profile"
 
 /** Requests that Android passes to the right app. Each has a fixed form, so nothing else can be started. */
 internal object PhoneIntents {
     fun link(action: PhoneAction.OpenLink): Intent =
         Intent(Intent.ACTION_VIEW, Uri.parse(action.uri)).addCategory(Intent.CATEGORY_BROWSABLE).setPackage(action.app)
+
+    /** WhatsApp adds a row to each contact it knows. Opening that row opens the chat and sends nothing. */
+    fun chat(contact: Long): Intent =
+        Intent(Intent.ACTION_VIEW)
+            .setDataAndType(ContentUris.withAppendedId(ContactsContract.Data.CONTENT_URI, contact), CHAT_ROW)
+            .setPackage(PhoneAction.OpenChat.APP)
 
     fun settings(page: SettingsPage): Intent =
         Intent(

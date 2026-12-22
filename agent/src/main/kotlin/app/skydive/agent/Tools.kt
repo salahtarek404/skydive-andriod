@@ -90,6 +90,11 @@ object Tools {
                 "query" to string("What to search for."),
             ),
             tool(
+                "open_chat",
+                "Open the WhatsApp chat with a person, found in the phone's contacts. Sends nothing.",
+                "person" to string("The person's name as the owner said it."),
+            ),
+            tool(
                 "show_directions",
                 "Show the way from here to a place in Google Maps.",
                 "destination" to string("The place, as the owner would say it, or an address."),
@@ -167,6 +172,7 @@ object Tools {
 
 /** Checks a call and turns it into a [Step]. The safety gate still reviews every action after this. */
 class ToolParser(
+    private val people: People = People(null),
     private val findApp: (name: String) -> String?,
 ) {
     private class Bad(
@@ -204,6 +210,7 @@ class ToolParser(
                 val query = words(call, "query")
                 Step.Act(Shortcuts.search(choice(call, "place", SearchIn.entries), query), search = query)
             }
+            "open_chat" -> Step.Act(chat(words(call, "person")))
             "show_directions" -> Step.Act(Shortcuts.directions(words(call, "destination")))
             "open_settings" -> Step.Act(PhoneAction.OpenSettings(choice(call, "page", SettingsPage.entries)))
             "set_timer" -> Step.Act(PhoneAction.SetTimer(seconds(call)))
@@ -268,11 +275,27 @@ class ToolParser(
         return values.firstOrNull { it.name.equals(wanted, ignoreCase = true) } ?: throw Bad("$field can't be that.")
     }
 
+    private fun chat(name: String): PhoneAction =
+        when (val found = people.find(name)) {
+            is People.Found.One -> PhoneAction.OpenChat(found.person.contact, found.person.name)
+            is People.Found.Unsure ->
+                throw Bad(
+                    "No chat was opened. These contacts are close: ${found.names.joinToString()}. " +
+                        "Ask the owner which one, unless the task already says.",
+                )
+            People.Found.None ->
+                throw Bad("No contact has that name. Try once with another likely spelling or alphabet. $BY_HAND")
+            People.Found.Unknown -> throw Bad("Contacts can't be looked up on this phone. $BY_HAND")
+        }
+
     private fun app(name: String) =
         findApp(name) ?: throw Bad("No single installed app matches “${name.take(MAX_NAME)}”.")
 
     private companion object {
         const val MAX_NAME = 40
+        const val BY_HAND =
+            "To look by hand, open WhatsApp, go back until the list of chats shows, tap its search box, type only " +
+                "the name without Enter, and tap the person in the results."
         const val MINUTE = 60
         const val DAY_MINUTES = 24 * 60
     }

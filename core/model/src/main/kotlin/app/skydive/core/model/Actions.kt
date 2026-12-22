@@ -92,6 +92,17 @@ sealed interface PhoneAction {
         val app: String? = null,
     ) : PhoneAction
 
+    /** Opens the WhatsApp chat with [name]. [contact] is that person's row in the phone's own contacts. */
+    @Serializable
+    data class OpenChat(
+        val contact: Long,
+        val name: String,
+    ) : PhoneAction {
+        companion object {
+            const val APP = "com.whatsapp"
+        }
+    }
+
     @Serializable
     data class OpenSettings(
         val page: SettingsPage,

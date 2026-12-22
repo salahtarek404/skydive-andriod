@@ -45,6 +45,7 @@ class AgentLoopTest {
 
     private class FakeUser(
         private val yes: Boolean = false,
+        private val no: String = "no",
     ) : User {
         val asked = mutableListOf<String>()
         val shown = mutableListOf<String>()
@@ -58,7 +59,7 @@ class AgentLoopTest {
         override suspend fun ask(question: String) = "Go ahead".also { asked += question }
 
         override suspend fun confirm(request: ConfirmationRequest) =
-            Consent(yes, if (yes) "yes" else "no").also {
+            Consent(yes, if (yes) "yes" else no).also {
                 asked +=
                     request.question
             }
@@ -164,13 +165,138 @@ class AgentLoopTest {
             run(phone, model, user)
             assertEquals(1, user.asked.size)
             assertTrue(phone.done.isEmpty())
-            assertTrue(
-                model.seen
-                    .last()
-                    .results
-                    .single()
-                    .isError,
+            assertEquals("the model gets no second turn", 1, model.seen.size)
+        }
+
+    @Test
+    fun `a no is final, whatever the model tries next`() =
+        runTest {
+            // Each model keeps trying to send. Its phone holds an unsent message.
+            for ((words, turns, questions) in listOf(
+                Triple("no", 1, 1),
+                Triple("", 1, 1),
+                Triple("no, not that one", 2, 1),
+            )) {
+                val phone = FakePhone(APP, listOf(field("Message", "Hi", focused = true), button("Send")))
+                val user = FakeUser(yes = false, no = words)
+                val model =
+                    ScriptedModel {
+                        listOf(if (it.results.isEmpty()) it.tap("Send") else call("press_enter", "node" to 0))
+                    }
+                assertFalse(run(phone, model, user).finished)
+                assertEquals(words, turns, model.seen.size)
+                assertEquals(words, questions, user.asked.size)
+                assertTrue(phone.done.isEmpty())
+            }
+        }
+
+    @Test
+    fun `a no with a new wish lets the changed message be asked about`() =
+        runTest {
+            val phone =
+                FakePhone(APP, listOf(field("Message", "Hi", focused = true), button("Send"))) { action, _ ->
+                    if (action is PhoneAction.TypeText) {
+                        show(APP, field("Message", action.text, focused = true), button("Send"))
+                    }
+                }
+            val user = FakeUser(yes = false, no = "no, say hello")
+            val steps =
+                ArrayDeque<(Observation) -> ToolCall>(
+                    listOf(
+                        { it.tap("Send") },
+                        { call("type_text", "node" to 0, "text" to "Hello", "press_enter" to false) },
+                        { it.tap("Send") },
+                    ),
+                )
+            run(
+                phone,
+                ScriptedModel { seen ->
+                    steps.removeFirstOrNull()?.let { listOf(it(seen)) } ?: seen.finish()
+                },
+                user,
             )
+            assertEquals(2, user.asked.size)
+        }
+
+    /** A chat like WhatsApp's: Send moves the words from the box to a bubble. */
+    private fun chat() =
+        FakePhone("com.whatsapp", listOf(field("Message", focused = true), button("Send"))) { action, target ->
+            val bubbles = nodes.filter { !it.editable && it.text != "Send" }.toTypedArray()
+            if (action is PhoneAction.TypeText) {
+                show("com.whatsapp", field("Message", action.text, focused = true), button("Send"), *bubbles)
+            }
+            if (target?.text == "Send") {
+                val words = nodes.first().text
+                show("com.whatsapp", field("Message", focused = true), button("Send"), *bubbles, button("$words 11:50"))
+            }
+            if (action is PhoneAction.OpenChat) {
+                show("com.whatsapp", field("Message", focused = true), button("Send"))
+            }
+        }
+
+    @Test
+    fun `one request sends once, even if the model never notices`() =
+        runTest {
+            for (second in listOf("hi", "Hi!", "hello")) {
+                val phone = chat()
+                val user = FakeUser(yes = true)
+                var typed = "hi"
+                val model =
+                    ScriptedModel {
+                        val draft = "\"$typed\"" in it.screen
+                        if (phone.done.size >= 2) typed = second
+                        if (draft && phone.done.size < 2) {
+                            listOf(it.tap("Send"))
+                        } else {
+                            listOf(call("type_text", "node" to 0, "text" to typed, "press_enter" to true))
+                        }
+                    }
+                assertEquals(second, Outcome(true, "Sent."), run(phone, model, user))
+                assertEquals(second, 1, user.asked.size)
+                assertEquals(second, 2, phone.done.size)
+            }
+        }
+
+    @Test
+    fun `the same words can still go to two people`() =
+        runTest {
+            val phone = chat()
+            val user = FakeUser(yes = true)
+            val calls =
+                ArrayDeque(
+                    listOf("Sara", "Omar").flatMap { name ->
+                        listOf(
+                            call("open_chat", "person" to name),
+                            call("type_text", "node" to 0, "text" to "hi", "press_enter" to false),
+                            call("tap_node", "node" to 1),
+                        )
+                    },
+                )
+            val model = ScriptedModel { calls.removeFirstOrNull()?.let(::listOf) ?: it.finish("hi 11:50") }
+            val people = People(listOf(Person(1, "Sara"), Person(2, "Omar")))
+            val outcome =
+                AgentLoop(model, phone.gated, user, ToolParser(people) { APP }).run("Say hi to Sara and Omar")
+            assertTrue(outcome.finished)
+            assertEquals(2, user.asked.size)
+        }
+
+    @Test
+    fun `never presses Enter in a chat app`() =
+        runTest {
+            for (hint in listOf("Ask Meta AI or Search", "Message")) {
+                val phone = FakePhone("com.whatsapp", listOf(field(hint, focused = true)))
+                val calls =
+                    ArrayDeque(
+                        listOf(
+                            call("type_text", "node" to 0, "text" to "Sara", "press_enter" to true),
+                            call("press_enter", "node" to 0),
+                        ),
+                    )
+                val user = FakeUser(yes = true)
+                run(phone, ScriptedModel { calls.removeFirstOrNull()?.let(::listOf) ?: it.finish() }, user)
+                assertTrue(phone.done.single() is PhoneAction.TypeText)
+                assertTrue(user.asked.isEmpty())
+            }
         }
 
     @Test
@@ -207,9 +333,9 @@ class AgentLoopTest {
         }
 
     @Test
-    fun `searches in one step, but asks before Enter where it can send`() =
+    fun `searches in one step, but never presses Enter in a message box by itself`() =
         runTest {
-            for ((hint, asks) in listOf("Search" to 0, "Message" to 1)) {
+            for ((hint, enters) in listOf("Search" to 1, "Message" to 0)) {
                 val phone =
                     FakePhone(APP, listOf(field(hint, focused = true))) { action, _ ->
                         // Suggestions change the screen while typing.
@@ -224,8 +350,8 @@ class AgentLoopTest {
                 val user = FakeUser(yes = false)
                 val type = call("type_text", "node" to 0, "text" to "shoes", "press_enter" to true)
                 run(phone, ScriptedModel { if (it.results.isEmpty()) listOf(type) else it.finish() }, user)
-                assertEquals(asks, user.asked.size)
-                assertEquals(1 - asks, phone.done.count { it is PhoneAction.Submit })
+                assertTrue(user.asked.isEmpty())
+                assertEquals(enters, phone.done.count { it is PhoneAction.Submit })
                 assertTrue("Thinking" in user.shown && "Typing" in user.shown)
             }
         }

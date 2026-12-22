@@ -3,6 +3,7 @@ package app.skydive.android
 import app.skydive.agent.AgentBackend
 import app.skydive.agent.AgentLoop
 import app.skydive.agent.ClockTask
+import app.skydive.agent.People
 import app.skydive.agent.ToolParser
 import app.skydive.core.commands.ClockRequest
 import app.skydive.core.model.GlobalKey
@@ -37,6 +38,7 @@ class Session(
     private val returnToApp: () -> Unit,
     private val voice: VoiceIo,
     private val microphone: Microphone,
+    private val people: suspend () -> People,
 ) {
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable.asStateFlow()
@@ -105,7 +107,7 @@ class Session(
                 if (clock != null) {
                     ClockTask(connection.phone, user).run(clock)
                 } else {
-                    val parser = ToolParser { name -> AppCatalog.find(apps, name)?.packageName }
+                    val parser = ToolParser(people()) { name -> AppCatalog.find(apps, name)?.packageName }
                     AgentLoop(times.around(backend), connection.phone, user, parser).run(task)
                 }
             user.say(outcome.message)

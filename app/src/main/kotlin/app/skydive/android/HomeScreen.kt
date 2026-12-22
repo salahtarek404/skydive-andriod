@@ -58,6 +58,7 @@ fun HomeScreen(
             Text(stringResource(R.string.intro))
             SetupSection(connected, actions)
             TaskSection(connected, state, link, actions)
+            ContactsSection(link.contacts, actions)
             BlockSection(link.blocked, apps, actions)
             TestSection(connected, state, candidates, actions)
             CommandSection(connected, state, actions)
@@ -94,6 +95,20 @@ private fun SetupSection(
     Text(stringResource(R.string.setup_restricted), style = MaterialTheme.typography.bodySmall)
     TextButton(actions.openAppInfo) { Text(stringResource(R.string.setup_info)) }
     Text(stringResource(R.string.setup_advanced), style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun ContactsSection(
+    allowed: Boolean,
+    actions: HomeActions,
+) = Section(stringResource(R.string.contacts_title)) {
+    if (allowed) {
+        Text(stringResource(R.string.contacts_on))
+        TextButton(actions.openAppInfo) { Text(stringResource(R.string.setup_info)) }
+    } else {
+        Text(stringResource(R.string.contacts_off))
+        Button(actions.allowContacts) { Text(stringResource(R.string.contacts_allow)) }
+    }
 }
 
 @Composable

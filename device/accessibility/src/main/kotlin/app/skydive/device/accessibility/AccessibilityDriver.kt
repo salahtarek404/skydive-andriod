@@ -102,6 +102,7 @@ internal class AccessibilityDriver(
                 )
             is PhoneAction.OpenApp -> openApp(action.packageName)
             is PhoneAction.OpenLink -> start(PhoneIntents.link(action))
+            is PhoneAction.OpenChat -> start(PhoneIntents.chat(action.contact))
             is PhoneAction.OpenSettings -> start(PhoneIntents.settings(action.page))
             is PhoneAction.SetTimer ->
                 startThenShow(PhoneIntents.timer(action.seconds), PhoneIntents.timers())

@@ -13,6 +13,8 @@ the gate can create one, so no other code can skip these rules:
 - Banking, payment and password apps, and apps you add to the block list, are never read or touched.
 - Password, PIN, card and one-time-code fields are never read or typed in.
 - Send, Pay, Delete and similar actions need a spoken yes or a tap on Yes. Anything else, silence included, is a no.
+  A no ends the task, so the AI can't ask again.
+- One request sends a message at most once to each person.
   While the question is open, the AI can't act, so it can't press the button itself.
 - Actions chosen from an old screen are dropped.
 

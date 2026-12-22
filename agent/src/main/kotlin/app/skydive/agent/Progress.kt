@@ -23,6 +23,7 @@ internal object Progress {
             is PhoneAction.Global -> if (action.key == GlobalKey.BACK) "Going back" else "Moving around"
             is PhoneAction.OpenApp -> "Opening an app"
             is PhoneAction.OpenLink -> "Opening the results"
+            is PhoneAction.OpenChat -> "Opening the chat"
             is PhoneAction.OpenSettings -> "Opening settings"
             is PhoneAction.SetTimer -> "Setting a timer"
             is PhoneAction.SetAlarm -> "Setting an alarm"

@@ -24,6 +24,7 @@ import android.provider.Settings as SystemSettings
 class MainActivity : ComponentActivity() {
     private var apps by mutableStateOf(emptyList<InstalledApp>())
     private var offeredLink by mutableStateOf("")
+    private var contacts by mutableStateOf(false)
     private var waitingTask: (() -> Unit)? = null
 
     // The task runs either way. Without the microphone, risky steps are refused.
@@ -32,6 +33,9 @@ class MainActivity : ComponentActivity() {
             waitingTask?.invoke()
             waitingTask = null
         }
+
+    private val askForContacts =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { contacts = it }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -47,7 +51,7 @@ class MainActivity : ComponentActivity() {
                 HomeScreen(
                     connected = connection != null,
                     state = state,
-                    link = LinkState(stored.server, stored.onlineSpeech, offeredLink, stored.blocked),
+                    link = LinkState(stored.server, stored.onlineSpeech, offeredLink, stored.blocked, contacts),
                     apps = apps,
                     candidates = SelfTest.candidates(apps),
                     licenses = ::licenses,
@@ -72,6 +76,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             allowOnlineSpeech = settings::allowOnlineSpeech,
+                            allowContacts = { askForContacts.launch(Manifest.permission.READ_CONTACTS) },
                             blockApp = settings::block,
                             unblockApp = settings::unblock,
                         ),
@@ -102,6 +107,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         apps = AppCatalog.installed(this)
+        contacts = WhatsAppContacts.allowed(this)
     }
 
     private fun openAppInfo() {

@@ -13,6 +13,7 @@ class SkydiveApp : Application() {
             returnToApp = ::showApp,
             voice = PhoneVoice(this, allowOnline = { settings.state.value.onlineSpeech }),
             microphone = MicrophoneService.control(this),
+            people = { WhatsAppContacts.read(this) },
         )
     }
 

@@ -29,10 +29,11 @@ class VoiceUserTest {
 
     /** Lets the AI press Send once, and answers the question with [heard]. */
     private suspend fun pressSend(
-        heard: Heard,
+        vararg heard: Heard,
         tapped: suspend (String) -> Boolean = { awaitCancellation() },
     ): List<PhoneAction> {
         val phone = FakePhone()
+        val answers = ArrayDeque(heard.toList())
         phone.show(APP, button("Send"))
         val voice =
             object : VoiceIo {
@@ -40,7 +41,7 @@ class VoiceUserTest {
                     spoken += text
                 }
 
-                override suspend fun listen() = heard
+                override suspend fun listen() = answers.removeFirstOrNull() ?: heard.last()
             }
         var step = 0
         val session =
@@ -72,6 +73,15 @@ class VoiceUserTest {
         runTest {
             assertEquals(1, pressSend(Heard.Words("Yes")).size)
             assertTrue(spoken.first(), "Send" in spoken.first())
+        }
+
+    @Test
+    fun `a misheard yes is asked for again, but a no never is`() =
+        runTest {
+            assertEquals(1, pressSend(Heard.Words("chess"), Heard.Words("yes")).size)
+            for (no in listOf("no", "no wait", "don't")) {
+                assertEquals(no, emptyList<PhoneAction>(), pressSend(Heard.Words(no), Heard.Words("yes")))
+            }
         }
 
     @Test

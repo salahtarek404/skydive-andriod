@@ -56,6 +56,10 @@ class SafetyGateTest {
         val gate = gate(names = mapOf("com.acme.mobile" to "Acme Bank", "com.acme.notes" to "Acme Notes"))
         assertRefused(Rule.BLOCKED_APP, review(PhoneAction.OpenApp("com.acme.mobile"), home, gate = gate))
         assertAllowed(review(PhoneAction.OpenApp("com.acme.notes"), home, gate = gate))
+        val chat = PhoneAction.OpenChat(7, "Sara")
+        assertAllowed(review(chat, home, gate = gate))
+        val blocked = SafetyGate(BlockedApps(setOf("com.whatsapp")), { it }, { "en" }, TestClock())
+        assertRefused(Rule.BLOCKED_APP, review(chat, home, gate = blocked))
     }
 
     // ---------- 2. private fields ----------
@@ -393,6 +397,14 @@ class SafetyGateTest {
                 "confirm nothing",
             )
         for (answer in no) assertFalse(answer, SpokenAnswer.isYes(answer))
+    }
+
+    @Test
+    fun `a plain no is told apart from a no with a new wish`() {
+        for (answer in listOf("No.", "no, thanks", "Don't", "stop", "لا")) {
+            assertTrue(answer, SpokenAnswer.isPlainNo(answer))
+        }
+        for (answer in listOf("no, say hello instead", "yes", "")) assertFalse(answer, SpokenAnswer.isPlainNo(answer))
     }
 
     @Test

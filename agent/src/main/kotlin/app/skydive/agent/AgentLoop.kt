@@ -6,6 +6,7 @@ import app.skydive.core.model.Reading
 import app.skydive.core.model.ScreenSnapshot
 import app.skydive.core.safety.ConfirmationRequest
 import app.skydive.core.safety.GatedPhone
+import app.skydive.core.safety.SearchWords
 import app.skydive.core.safety.StepResult
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -57,6 +58,9 @@ class AgentLoop(
     private var unproven = 0
     private var newTimer = false
     private var timerSet = false
+    private val refusals = Refusals()
+    private val sentOnce = SentOnce()
+    private var resends = 0
 
     private class Stop(
         val outcome: Outcome,
@@ -187,13 +191,43 @@ class AgentLoop(
         if (turnsDials(step.action, screen)) {
             return Done("Not done: the clock's dials start wrong timers. Only set_timer may set one.", isError = true)
         }
+        if (step.action is PhoneAction.TypeText && sentOnce.repeatsTyping(step.action, screen)) return resend(screen)
+        if (step.action is PhoneAction.Submit && screen.packageName in chats) {
+            return Done(NO_ENTER, isError = true)
+        }
         val done = work(step, screen)
         if (!done.isError) {
+            if (step.action is PhoneAction.OpenChat) sentOnce.chat = step.action.contact
             if (step.action is PhoneAction.SetTimer) timerSet = true
             loading = step.search != null || opens(step.action)
             step.search?.let { lastSearch = Search(it.trim().lowercase(), null) }
         }
         return done
+    }
+
+    /** Refuses to send twice. A model that still tries has finished without noticing, so the task ends. */
+    private fun resend(screen: ScreenSnapshot): Done {
+        if (++resends > 1) {
+            val seen = sentOnce.visible(screen)
+            throw Stop(Outcome(seen, if (seen) SENT else SENT_UNSEEN))
+        }
+        return Done(
+            "Not done: you already sent that here, and one request sends once. If nothing else is left, finish now " +
+                "and give the sent words as proof.",
+            isError = true,
+        )
+    }
+
+    /**
+     * Enter runs a search. In a message box it only starts a new line in many apps, so the owner would say yes
+     * and nothing would be sent. WhatsApp's own search needs no Enter: there it asks Meta AI instead.
+     */
+    private fun entersSearch(
+        action: PhoneAction,
+        screen: ScreenSnapshot,
+    ): Boolean {
+        val field = (action as? PhoneAction.TypeText)?.let { screen.node(it.target) } ?: return false
+        return screen.packageName !in chats && (field.searchKey || SearchWords.matches(field))
     }
 
     /** A new timer is only ever set by its exact length. Turning dials step by step has started wrong ones. */
@@ -218,6 +252,7 @@ class AgentLoop(
         if (done.isError) return done
         if (opens(step.action)) return Done(opened(step.action), stopsBatch = true)
         if (!step.thenEnter) return done
+        if (!entersSearch(step.action, screen)) return Done("Typed. $NO_ENTER", stopsBatch = true)
         val typed = (step.action as? PhoneAction.TypeText)?.text?.trim()
         val field = now?.nodes?.singleOrNull { it.editable && it.focused && !it.secret && it.text.trim() == typed }
         if (now == null || field == null) {
@@ -239,10 +274,17 @@ class AgentLoop(
         var batch = phone.perform(action, screen)
         var result = batch.steps.single()
         if (result is StepResult.NeedsConfirmation) {
+            val question = result.request.question
+            if (refusals.covers(question, screen)) throw Stop(Outcome(false, Refusals.STOPPED))
+            if (sentOnce.repeatsSending(screen)) return resend(screen) to null
             val consent = user.confirm(result.request)
             batch = phone.answer(result.request, consent.yes)
             result = batch.steps.single()
-            if (!consent.yes) return Done(refusal(consent), isError = true) to null
+            if (!consent.yes) {
+                refusals.add(question, screen, consent)?.let { throw Stop(it) }
+                return Done(newWish(consent), isError = true) to null
+            }
+            if (result == StepResult.Done) sentOnce.approved(screen)
         }
         val now = (batch.reading as? Reading.Screen)?.snapshot
         val done =
@@ -256,16 +298,13 @@ class AgentLoop(
         return done to now
     }
 
-    private fun refusal(consent: Consent) =
-        if (consent.words.isEmpty()) {
-            "Not done: the user didn't answer. Don't try this again unless they ask."
-        } else {
-            "Not done: the user answered “${consent.words}”, which isn't a clear yes. If that asks for something, " +
-                "do that. Otherwise don't try this again."
-        }
+    private fun newWish(consent: Consent) =
+        "Not done: the user answered “${consent.words}”, which isn't a clear yes. If that asks for something, " +
+            "do that. Otherwise finish now. Trying the same thing again ends the task."
 
     private fun opens(action: PhoneAction) =
         when (action) {
+            is PhoneAction.OpenChat -> true
             is PhoneAction.OpenApp, is PhoneAction.OpenLink, is PhoneAction.OpenSettings -> true
             is PhoneAction.SetTimer, is PhoneAction.SetAlarm -> true
             else -> false
@@ -278,6 +317,7 @@ class AgentLoop(
                     "Check that it is on the screen."
             is PhoneAction.SetAlarm ->
                 "The clock app accepted the alarm. Don't set it again. Check that it is on the screen."
+            is PhoneAction.OpenChat -> "Opened the chat with “${action.name}”. Check the name at the top."
             is PhoneAction.OpenLink -> "Opened. $RESULTS"
             else -> "Done."
         }
@@ -307,8 +347,12 @@ class AgentLoop(
     }
 
     private companion object {
+        val chats = setOf(PhoneAction.OpenChat.APP, "com.whatsapp.w4b")
         val clocks =
             setOf("com.sec.android.app.clockpackage", "com.google.android.deskclock", "com.android.deskclock")
+        const val NO_ENTER = "Enter doesn't work here. A search shows its results by itself, and a message needs Send."
+        const val SENT = "Sent."
+        const val SENT_UNSEEN = "I pressed Send once, but I can't see if it went."
         const val WAIT_MS = 2_000L
         const val LOOKS = 20
         const val LOADS = 6

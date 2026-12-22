@@ -13,6 +13,7 @@ class HomeActions(
     /** Null means listen for the task first. */
     val runTask: (String?) -> Unit,
     val allowOnlineSpeech: (Boolean) -> Unit,
+    val allowContacts: () -> Unit,
     val blockApp: (String) -> Unit,
     val unblockApp: (String) -> Unit,
 )

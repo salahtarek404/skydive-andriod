@@ -76,15 +76,29 @@ class VoiceUser(
 
     /** Null when nothing was heard. */
     private suspend fun hear(request: ConfirmationRequest): Consent? {
-        say("${request.question} Yes or no?")
+        // Short, because a yes that is said while this is still being spoken can't be heard.
+        say(request.question)
         show("Say yes or no, or tap a button.", PillMode.LISTENING)
-        val words = (voice.listen() as? Heard.Words)?.text
+        var words = (voice.listen() as? Heard.Words)?.text
+        var tries = 1
+        while (words != null && unclear(words) && tries++ < LISTENS) {
+            show("I heard “$words”. Say yes or no, or tap.", PillMode.LISTENING)
+            words = (voice.listen() as? Heard.Words)?.text
+        }
         if (words == null) show("Tap Yes or No.", PillMode.TALKING)
         return words?.let { Consent(SpokenAnswer.isYes(it), it) }
     }
 
+    /** A word or two that is neither a yes nor a no was probably misheard. */
+    private fun unclear(words: String) =
+        !SpokenAnswer.isYes(words) &&
+            !SpokenAnswer.startsWithNo(words) &&
+            words.trim().split(' ').size <= SHORT_ANSWER
+
     private companion object {
         /** Ends before the safety gate stops accepting an answer. */
         const val ANSWER_MS = 17_000L
+        const val LISTENS = 3
+        const val SHORT_ANSWER = 3
     }
 }

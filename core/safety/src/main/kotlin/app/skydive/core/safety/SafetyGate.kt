@@ -154,6 +154,10 @@ class SafetyGate(
                 action.app?.let { if (isBlocked(it)) refuseBlocked(appName(it)) }
                 Aim(action)
             }
+            is PhoneAction.OpenChat -> {
+                if (isBlocked(PhoneAction.OpenChat.APP)) refuseBlocked(appName(PhoneAction.OpenChat.APP))
+                Aim(action)
+            }
             is PhoneAction.OpenSettings -> Aim(action)
             is PhoneAction.SetTimer -> {
                 if (action.seconds !in 1..DAY_SECONDS) refuse(Rule.INVALID, "A timer runs from 1 second to 24 hours.")
@@ -273,7 +277,8 @@ class SafetyGate(
         when (val action = aim.action) {
             is PhoneAction.Tap -> labelQuestion(aim.target, now)
             is PhoneAction.LongPress, is PhoneAction.TapPoint -> pressQuestion(aim.target, now)
-            is PhoneAction.TypeText, is PhoneAction.Global, is PhoneAction.OpenApp -> null
+            is PhoneAction.TypeText, is PhoneAction.Global -> null
+            is PhoneAction.OpenApp, is PhoneAction.OpenChat -> null
             is PhoneAction.Submit -> submitQuestion(aim.target)
             is PhoneAction.Scroll -> null
             is PhoneAction.OpenSettings, is PhoneAction.SetTimer, is PhoneAction.SetAlarm -> null

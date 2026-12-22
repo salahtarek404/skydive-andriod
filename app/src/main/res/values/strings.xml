@@ -26,7 +26,12 @@
     <string name="task_stop">Stop</string>
     <string name="task_online">Allow online speech recognition</string>
     <string name="task_online_detail">Off: your voice stays on this phone. On: if the phone can’t recognise speech by itself, its speech service may send your voice to its maker.</string>
-    <string name="task_note">Skydive asks before it sends, pays or deletes. Say yes or tap Yes to go ahead. Anything else is a no.</string>
+    <string name="task_note">Skydive asks before it sends, pays or deletes. Say yes or tap Yes to go ahead. A no, or no answer, ends the task.</string>
+
+    <string name="contacts_title">WhatsApp contacts</string>
+    <string name="contacts_off">Let Skydive look in your contacts, and it can open the right WhatsApp chat in one step. The list stays on this phone. The AI only sees a name that fits the one you said, or a few when it isn’t sure.</string>
+    <string name="contacts_on">Skydive can open a WhatsApp chat by name. You can turn this off under Permissions in App info.</string>
+    <string name="contacts_allow">Allow contacts</string>
 
     <string name="block_title">Blocked apps</string>
     <string name="block_intro">Banking, payment, password and authenticator apps are always blocked. Add any other installed app here, and Skydive never reads or touches it either.</string>
