@@ -47,7 +47,7 @@ class AgentLoop(
     private val phone: GatedPhone,
     private val user: User,
     private val tools: ToolParser,
-    private val maxSteps: Int = 40,
+    private val maxSteps: Int = 60,
 ) {
     /** [app] is where the results opened. It is null until the next screen is read. */
     private data class Search(
@@ -149,6 +149,7 @@ class AgentLoop(
         when (val step = tools.parse(call, screen, picture)) {
             is Step.Invalid -> Done(step.reason, isError = true)
             is Step.Finish -> finish(step, screen)
+            is Step.Note -> Done("Noted.")
             is Step.Say -> Done("Said.").also { user.say(step.text) }
             is Step.Ask -> Done("The user answered: ${user.ask(step.question)}", stopsBatch = true)
             is Step.Wait ->

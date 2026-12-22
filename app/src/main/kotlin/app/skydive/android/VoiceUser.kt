@@ -21,6 +21,8 @@ class VoiceUser(
     private val log: (String) -> Unit,
     /** Shows a question with Yes and No buttons and waits for a tap. */
     private val tapped: suspend (String) -> Boolean = { awaitCancellation() },
+    /** Shows AM and PM buttons and waits for a tap. True for PM. */
+    private val picked: suspend (String) -> Boolean = { awaitCancellation() },
 ) : User {
     /** Listens for a task. Null when there was none. */
     suspend fun task(): String? =
@@ -48,6 +50,43 @@ class VoiceUser(
             is Heard.Words -> heard.text.also { log("You: $it") }
             is Heard.Nothing -> "(no answer) ${heard.reason}".also(log)
         }
+    }
+
+    /**
+     * AM or PM, spoken or tapped. The buttons stay up when the phone can't listen. Null when neither came.
+     * [means] turns words into an answer, or null when they aren't clear.
+     */
+    suspend fun <T : Any> halfOfDay(
+        question: String,
+        means: (String) -> T?,
+    ): T? {
+        val answer =
+            withTimeoutOrNull(ANSWER_MS) {
+                coroutineScope {
+                    val tap = async { means(if (picked(question)) "pm" else "am") }
+                    val speech = async { spoken(question, means) ?: awaitCancellation() }
+                    val first =
+                        select<T?> {
+                            tap.onAwait { it }
+                            speech.onAwait { it }
+                        }
+                    coroutineContext.cancelChildren()
+                    first
+                }
+            }
+        working("Thinking")
+        return answer
+    }
+
+    private suspend fun <T : Any> spoken(
+        question: String,
+        means: (String) -> T?,
+    ): T? {
+        say(question)
+        return when (val heard = listen()) {
+            is Heard.Words -> means(heard.text).also { log("You: ${heard.text}") }
+            is Heard.Nothing -> null.also { log(heard.reason) }
+        }.also { if (it == null) show("Tap AM or PM.", PillMode.TALKING) }
     }
 
     /**

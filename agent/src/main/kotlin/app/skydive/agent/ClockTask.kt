@@ -83,7 +83,10 @@ class ClockTask(
     private fun name(action: PhoneAction): String =
         when (action) {
             is PhoneAction.SetTimer -> "${duration(action.seconds)} timer"
-            is PhoneAction.SetAlarm -> "${action.hour}:${two(action.minute)} alarm"
+            is PhoneAction.SetAlarm -> {
+                val half = if (action.hour < NOON) "AM" else "PM"
+                "${(action.hour + NOON - 1) % NOON + 1}:${two(action.minute)} $half alarm"
+            }
             else -> "request"
         }
 

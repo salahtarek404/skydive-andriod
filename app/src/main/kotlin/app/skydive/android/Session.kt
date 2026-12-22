@@ -153,7 +153,8 @@ class Session(
                 return@start
             }
             val times = TaskTimes()
-            val user = VoiceUser(times.around(voice), show, ::log, connection.box::ask)
+            val user =
+                VoiceUser(times.around(voice), show, ::log, connection.box::ask, connection.box::morningOrEvening)
             val name = InstantCommand.saveAs(task)
             if (name != null) {
                 user.say(save(name))
@@ -183,10 +184,17 @@ class Session(
             user.say(outcome.message)
             log(times.summary())
             delay(LAST_WORDS_MS)
+            // An answer too long for the pill is left on Skydive's own screen to read.
+            if (outcome.message.isReport()) {
+                returnToApp()
+                return@start
+            }
             if (routine == null && outcome.finished && lastSteps != null) offerToSave(connection, user, show)
         }
         job?.invokeOnCompletion { microphone.close() }
     }
+
+    private fun String.isReport() = length > REPORT_CHARS || '\n' in this
 
     private fun forget() = keep(null)
 
@@ -217,7 +225,7 @@ class Session(
         halfless: ClockRequest.Halfless,
     ): Outcome {
         val action =
-            halfless.answered(user.ask(halfless.question))
+            user.halfOfDay(halfless.question, halfless::answered)
                 ?: return Outcome(false, "I didn't set it. Say the time with AM or PM.")
         return timed(ClockTask(connection.phone, user).run(action), action)
     }
@@ -287,6 +295,7 @@ class Session(
     }
 
     private companion object {
+        const val REPORT_CHARS = 120
         const val UNLOCK_FIRST = "Unlock your phone first, then ask again."
         const val RECORD_SECONDS = 8
         const val SECOND_MS = 1_000L

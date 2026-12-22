@@ -107,4 +107,33 @@ class VoiceUserTest {
             val late = pressSend(Heard.Words("no")) { delay(1_000).let { true } }
             assertEquals(emptyList<PhoneAction>(), late)
         }
+
+    @Test
+    fun `AM or PM can be spoken, or tapped when the phone can't listen`() =
+        runTest {
+            fun means(words: String) = words.takeIf { it == "am" || it == "pm" }
+
+            fun user(
+                heard: Heard,
+                picked: suspend (String) -> Boolean,
+            ) = VoiceUser(
+                object : VoiceIo {
+                    override suspend fun speak(text: String) = Unit
+
+                    override suspend fun listen() = heard
+                },
+                { _, _ -> },
+                {},
+                picked = picked,
+            )
+            val deaf = Heard.Nothing("I can't listen on this phone.")
+            val tapped =
+                user(deaf) {
+                    delay(1_000)
+                    true
+                }
+            assertEquals("pm", tapped.halfOfDay("AM or PM?", ::means))
+            assertEquals("am", user(Heard.Words("am")) { awaitCancellation() }.halfOfDay("AM or PM?", ::means))
+            assertEquals(null, user(deaf) { awaitCancellation() }.halfOfDay("AM or PM?", ::means))
+        }
 }

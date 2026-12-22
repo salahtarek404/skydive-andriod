@@ -7,4 +7,6 @@
     <string name="stop">Stop</string>
     <string name="yes">Yes</string>
     <string name="no">No</string>
+    <string name="am">AM</string>
+    <string name="pm">PM</string>
 </resources>

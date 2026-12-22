@@ -39,6 +39,11 @@ sealed interface Step {
 
     data object Wait : Step
 
+    /** Something the model keeps for later. Older screens are forgotten, its own calls are not. */
+    data class Note(
+        val text: String,
+    ) : Step
+
     data class Finish(
         val summary: String,
         val worked: Boolean,
@@ -125,6 +130,12 @@ object Tools {
                 "hour" to integer("The hour on the 24-hour clock, 0 to 23."),
                 "minute" to integer("The minute, 0 to 59."),
             ),
+            tool(
+                "note",
+                "Keep something you will need later, such as an address, a price or what a message said. " +
+                    "Screens you have left are forgotten.",
+                "text" to string("What to remember, with the names and numbers."),
+            ),
             tool("wait", "Wait a moment for the screen to change, for example while an ad or a page loads."),
             tool("say", "Tell the user something short while you keep working.", "text" to string("What to say.")),
             tool(
@@ -141,7 +152,12 @@ object Tools {
                         "Words copied exactly from one element of the newest screen that are there only because the " +
                             "task worked, such as the travel time of a route. Empty if it didn't work.",
                     ),
-                "summary" to string("One sentence on what was done, or what stopped you."),
+                "summary" to
+                    string(
+                        "What to tell the owner. If they asked you to find, compare, read or summarise something, " +
+                            "the whole answer in short lines. Otherwise one sentence on what was done, or what " +
+                            "stopped you.",
+                    ),
             ),
         )
 
@@ -225,6 +241,7 @@ class ToolParser(
             "open_settings" -> Step.Act(PhoneAction.OpenSettings(choice(call, "page", SettingsPage.entries)))
             "set_timer" -> Step.Act(PhoneAction.SetTimer(seconds(call)))
             "set_alarm" -> Step.Act(PhoneAction.SetAlarm(number(call, "hour"), number(call, "minute")))
+            "note" -> Step.Note(words(call, "text"))
             "wait" -> Step.Wait
             "say" -> Step.Say(text(call, "text"))
             "ask_user" -> Step.Ask(text(call, "question"))

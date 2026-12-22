@@ -30,10 +30,19 @@ class ConfirmBox internal constructor(
         private set
 
     /** Waits for a tap. Cancelling closes the box. */
-    suspend fun ask(question: String): Boolean =
+    suspend fun ask(question: String): Boolean = show(question, R.string.no, R.string.yes)
+
+    /** The same box for a choice that risks nothing. True for the right-hand button. */
+    suspend fun morningOrEvening(question: String): Boolean = show(question, R.string.am, R.string.pm)
+
+    private suspend fun show(
+        question: String,
+        left: Int,
+        right: Int,
+    ): Boolean =
         withContext(Dispatchers.Main) {
             val answer = CompletableDeferred<Boolean>()
-            val view = build(question, answer)
+            val view = build(question, left, right, answer)
             open = true
             try {
                 windows.addView(view, place())
@@ -48,10 +57,12 @@ class ConfirmBox internal constructor(
 
     private fun build(
         question: String,
+        left: Int,
+        right: Int,
         answer: CompletableDeferred<Boolean>,
     ): View {
-        val yes = button(R.string.yes, YES_COLOR) { answer.complete(true) }
-        val no = button(R.string.no, NO_COLOR) { answer.complete(false) }
+        val yes = button(right, YES_COLOR) { answer.complete(true) }
+        val no = button(left, NO_COLOR) { answer.complete(false) }
         // A finger that was already on its way to something else must not press Yes.
         yes.isEnabled = false
         yes.alpha = FADED

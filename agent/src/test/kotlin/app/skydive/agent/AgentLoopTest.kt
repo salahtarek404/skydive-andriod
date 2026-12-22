@@ -143,6 +143,31 @@ class AgentLoopTest {
         }
 
     @Test
+    fun `keeps a note and goes on`() =
+        runTest {
+            var turn = 0
+            val model =
+                ScriptedModel {
+                    listOf(
+                        if (turn++ == 0) {
+                            call("note", "text" to "Flight MS777")
+                        } else {
+                            call("finish", "worked" to false, "evidence" to "", "summary" to "Flight MS777")
+                        },
+                    )
+                }
+            val outcome = AgentLoop(model, FakePhone().gated, FakeUser(), ToolParser { null }).run("Find my flight")
+            assertEquals("Flight MS777", outcome.message)
+            assertEquals(
+                "Noted.",
+                model.seen[1]
+                    .results
+                    .single()
+                    .text,
+            )
+        }
+
+    @Test
     fun `never shows the model a protected app`() =
         runTest {
             val bank = "com.chase.sig.android"
