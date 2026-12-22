@@ -50,9 +50,13 @@ class ServerBackend(
     private inner class Session(
         private val path: String,
     ) : AgentSession {
+        @Volatile override var model = ""
+            private set
+
         override fun step(observation: Observation): Flow<ToolCall> =
             flow {
                 val reply = json.decode<Wire.Reply>(post("$path/step", json.encodeToString(observation)))
+                model = reply.model
                 reply.calls.forEach { emit(it) }
             }
 

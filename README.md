@@ -15,6 +15,9 @@ the gate can create one, so no other code can skip these rules:
 - Send, Pay, Delete and similar actions need a spoken yes. Anything else, silence included, is a no.
 - Actions chosen from an old screen are dropped.
 
+The app also checks what the AI claims. A task counts as done only if the words the AI gives as proof are really
+on the screen. That stops made-up results, but it can't judge whether the proof is a good one.
+
 ## Server
 
 The API key stays on the server and never reaches the phone. To run it on a Windows PC, unpack
@@ -28,7 +31,7 @@ accepts only that certificate. The server writes no tasks or screens to disk or 
 | --- | --- |
 | `GEMINI_API_KEY` or `ANTHROPIC_API_KEY` | Your key. `start.cmd` asks for it if neither is set. Claude is used if both are |
 | `SKYDIVE_DAILY_TOKENS` | Stops the AI after this many tokens a day (1,000,000) |
-| `SKYDIVE_MODEL` | The model: `gemini-3.8-flash`, with `gemini-3.5-flash-lite` when it is slow or used up, or `claude-opus-5-6`, which needs 30-day data retention on your account |
+| `SKYDIVE_MODEL` | The model: `gemini-3.8-flash`, with `gemini-3.5-flash-lite` asked as well after 3.5 seconds, or instead when the first is used up, or `claude-opus-5-6`, which needs 30-day data retention on your account |
 | `SKYDIVE_DATA`, `PORT` | The data folder and the port (8787) |
 | `SKYDIVE_BEHIND_TLS=1` | For a host that adds HTTPS itself. The app refuses servers without HTTPS |
 

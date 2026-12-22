@@ -86,7 +86,11 @@ class ClaudeModel(
                             ),
                         )
                     }
-                    if (history.isEmpty()) add(text("The owner's task: $task"))
+                    if (history.isEmpty()) {
+                        add(text("The owner's task: $task"))
+                    } else if (observation.results.isEmpty()) {
+                        add(text(Prompt.NUDGE))
+                    }
                     add(text(observation.screen))
                 }
             return BetaMessageParam.ofUserOfContentBlockParams(blocks)

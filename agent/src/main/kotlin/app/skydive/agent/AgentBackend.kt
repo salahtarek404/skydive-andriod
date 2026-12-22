@@ -32,8 +32,11 @@ interface AgentBackend {
 }
 
 interface AgentSession {
-    /** Streams the model's calls for one step. A step with no calls ends the task. */
+    /** Streams the model's calls for one step. A step with no calls is asked again once. */
     fun step(observation: Observation): Flow<ToolCall>
+
+    /** The model behind the last step, if the provider says. */
+    val model: String get() = ""
 
     suspend fun endSession()
 }

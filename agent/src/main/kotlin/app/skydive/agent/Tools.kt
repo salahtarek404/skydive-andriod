@@ -1,9 +1,11 @@
 package app.skydive.agent
 
+import app.skydive.agent.Shortcuts.SearchIn
 import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.ScreenSnapshot
 import app.skydive.core.model.ScrollDirection
+import app.skydive.core.model.SettingsPage
 import app.skydive.core.model.UiNode
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -21,6 +23,8 @@ sealed interface Step {
         val action: PhoneAction,
         /** Press Enter in the same field right after typing. The gate reviews that as its own action. */
         val thenEnter: Boolean = false,
+        /** What this step searches for, or null when it isn't a search. */
+        val search: String? = null,
     ) : Step
 
     data class Say(
@@ -35,6 +39,9 @@ sealed interface Step {
 
     data class Finish(
         val summary: String,
+        val worked: Boolean,
+        /** Words on the screen that prove it. */
+        val evidence: String,
     ) : Step
 
     /** The call can't be used. [reason] goes back to the model. */
@@ -76,6 +83,34 @@ object Tools {
                 "key" to choice(GlobalKey.entries.map { it.name.lowercase() }),
             ),
             tool("open_app", "Open an installed app.", "name" to string("The app's name as the user sees it.")),
+            tool(
+                "search_in",
+                "Open the results of a search straight away. The quickest way to search in these apps.",
+                "place" to choice(SearchIn.entries.map { it.name.lowercase() }),
+                "query" to string("What to search for."),
+            ),
+            tool(
+                "show_directions",
+                "Show the way from here to a place in Google Maps.",
+                "destination" to string("The place, as the owner would say it, or an address."),
+            ),
+            tool(
+                "open_settings",
+                "Open a page of the phone's settings.",
+                "page" to choice(SettingsPage.entries.map { it.name.lowercase() }),
+            ),
+            tool(
+                "set_timer",
+                "Start a countdown in the clock app. For 5 minutes, use minutes 5 and seconds 0.",
+                "minutes" to integer("Whole minutes. An hour and a half is 90."),
+                "seconds" to integer("Seconds on top of the minutes."),
+            ),
+            tool(
+                "set_alarm",
+                "Set an alarm in the clock app.",
+                "hour" to integer("The hour on the 24-hour clock, 0 to 23."),
+                "minute" to integer("The minute, 0 to 59."),
+            ),
             tool("wait", "Wait a moment for the screen to change, for example while an ad or a page loads."),
             tool("say", "Tell the user something short while you keep working.", "text" to string("What to say.")),
             tool(
@@ -86,6 +121,12 @@ object Tools {
             tool(
                 "finish",
                 "End the task, whether it worked or not.",
+                "worked" to field("boolean", "True only if the newest screen shows that the whole task is done."),
+                "evidence" to
+                    string(
+                        "Words copied exactly from one element of the newest screen that are there only because the " +
+                            "task worked, such as the travel time of a route. Empty if it didn't work.",
+                    ),
                 "summary" to string("One sentence on what was done, or what stopped you."),
             ),
         )
@@ -153,15 +194,24 @@ class ToolParser(
                 Step.Act(
                     PhoneAction.TypeText(node(call, screen).id, text(call, "text")),
                     flag(call, "press_enter"),
+                    text(call, "text").takeIf { flag(call, "press_enter") },
                 )
-            "press_enter" -> Step.Act(PhoneAction.Submit(node(call, screen).id))
+            "press_enter" -> node(call, screen).let { Step.Act(PhoneAction.Submit(it.id), search = it.text) }
             "scroll" -> Step.Act(PhoneAction.Scroll(choice(call, "direction", ScrollDirection.entries)))
             "global_action" -> Step.Act(PhoneAction.Global(choice(call, "key", GlobalKey.entries)))
             "open_app" -> Step.Act(PhoneAction.OpenApp(app(text(call, "name"))))
+            "search_in" -> {
+                val query = words(call, "query")
+                Step.Act(Shortcuts.search(choice(call, "place", SearchIn.entries), query), search = query)
+            }
+            "show_directions" -> Step.Act(Shortcuts.directions(words(call, "destination")))
+            "open_settings" -> Step.Act(PhoneAction.OpenSettings(choice(call, "page", SettingsPage.entries)))
+            "set_timer" -> Step.Act(PhoneAction.SetTimer(seconds(call)))
+            "set_alarm" -> Step.Act(PhoneAction.SetAlarm(number(call, "hour"), number(call, "minute")))
             "wait" -> Step.Wait
             "say" -> Step.Say(text(call, "text"))
             "ask_user" -> Step.Ask(text(call, "question"))
-            "finish" -> Step.Finish(text(call, "summary"))
+            "finish" -> Step.Finish(text(call, "summary"), flag(call, "worked"), optional(call, "evidence"))
             else -> throw Bad("There is no tool called ${call.name.take(MAX_NAME)}.")
         }
 
@@ -169,10 +219,33 @@ class ToolParser(
         call: ToolCall,
         screen: ScreenSnapshot,
     ): UiNode {
-        val index = (call.input["node"] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
-        return screen.nodes.getOrNull(index ?: throw Bad("node must be a number."))
-            ?: throw Bad("There is no element $index on this screen.")
+        val index = number(call, "node")
+        return screen.nodes.getOrNull(index) ?: throw Bad("There is no element $index on this screen.")
     }
+
+    private fun number(
+        call: ToolCall,
+        field: String,
+    ): Int =
+        (call.input[field] as? JsonPrimitive)?.takeIf { !it.isString }?.intOrNull
+            ?: throw Bad("$field must be a whole number.")
+
+    private fun seconds(call: ToolCall): Int {
+        val minutes = number(call, "minutes")
+        val seconds = number(call, "seconds")
+        if (minutes !in 0..DAY_MINUTES || seconds !in 0..DAY_MINUTES) throw Bad("A timer can't be that long.")
+        return minutes * MINUTE + seconds
+    }
+
+    private fun words(
+        call: ToolCall,
+        field: String,
+    ) = text(call, field).trim().ifEmpty { throw Bad("$field can't be empty.") }
+
+    private fun optional(
+        call: ToolCall,
+        field: String,
+    ) = (call.input[field] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull.orEmpty()
 
     private fun text(
         call: ToolCall,
@@ -200,5 +273,7 @@ class ToolParser(
 
     private companion object {
         const val MAX_NAME = 40
+        const val MINUTE = 60
+        const val DAY_MINUTES = 24 * 60
     }
 }

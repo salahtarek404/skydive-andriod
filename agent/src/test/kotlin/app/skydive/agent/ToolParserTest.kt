@@ -34,6 +34,21 @@ class ToolParserTest {
         }
 
     @Test
+    fun `shortcuts keep the words inside the address`() =
+        runTest {
+            fun link(step: Step) = (step as Step.Act).action as PhoneAction.OpenLink
+            val search = link(parse("search_in", """{"place":"youtube","query":"rock & roll #1"}"""))
+            assertEquals("https://www.youtube.com/results?search_query=rock%20%26%20roll%20%231", search.uri)
+            assertEquals("com.google.android.youtube", search.app)
+            val way = link(parse("show_directions", """{"destination":"the airport"}"""))
+            assertEquals("https://www.google.com/maps/dir/?api=1&destination=the%20airport", way.uri)
+            assertEquals(
+                Step.Act(PhoneAction.SetAlarm(7, 30)),
+                parse("set_alarm", """{"hour":7,"minute":30}"""),
+            )
+        }
+
+    @Test
     fun `rejects anything else`() =
         runTest {
             val calls =
@@ -45,6 +60,10 @@ class ToolParserTest {
                     "type_text" to """{"node":0}""",
                     "scroll" to """{"direction":"sideways"}""",
                     "open_app" to """{"name":"Nothing"}""",
+                    "search_in" to """{"place":"bank","query":"x"}""",
+                    "search_in" to """{"place":"maps","query":" "}""",
+                    "open_settings" to """{"page":"accessibility"}""",
+                    "set_timer" to """{"minutes":99999999,"seconds":0}""",
                     "run_shell" to "{}",
                 )
             for ((name, input) in calls) assertTrue("$name $input", parse(name, input) is Step.Invalid)

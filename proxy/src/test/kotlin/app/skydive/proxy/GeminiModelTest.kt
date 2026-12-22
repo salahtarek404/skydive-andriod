@@ -1,6 +1,7 @@
 package app.skydive.proxy
 
 import app.skydive.agent.Observation
+import app.skydive.agent.Prompt
 import app.skydive.agent.ToolResult
 import app.skydive.agent.Tools
 import com.sun.net.httpserver.HttpServer
@@ -156,6 +157,38 @@ class GeminiModelTest {
             assertEquals("skip_thought_signature_validator", replaced)
             assertEquals("c2ln", requests[3].at("contents", 3, "parts", 0, "thoughtSignature").jsonPrimitive.content)
         }
+    }
+
+    @Test
+    fun `asks a second model when the first is slow, and leaves a model that keeps losing`() {
+        val gemini =
+            GeminiModel(
+                "test-key",
+                listOf("smart", "quick"),
+                "http://127.0.0.1:${api.address.port}",
+                patience = Duration.ofSeconds(20),
+                headStart = Duration.ofMillis(100),
+            )
+        val conversation = gemini.start("Open Maps")
+        val models =
+            (0..2).map { step ->
+                if (step < 2) answers.add(SILENT to "")
+                answer("""{"functionCall":{"id":"g1","name":"wait","args":{}},"thoughtSignature":"c2ln"}""")
+                val results = if (step == 0) emptyList() else listOf(ToolResult("g1", "Waited."))
+                runBlocking { conversation.step(Observation(results, "Home")) }.reply.model
+            }
+        assertEquals(listOf("quick", "quick", "quick"), models)
+        assertEquals(listOf("smart", "quick", "smart", "quick", "quick"), paths.map { it.substringBefore(':') })
+    }
+
+    @Test
+    fun `asks for a tool after an answer in words, without starting over`() {
+        answer("""{"text":"I will look."}""")
+        answer("""{"functionCall":{"name":"wait","args":{}}}""")
+        step("one")
+        step("two")
+        val last = requests[1].at("contents", 2, "parts", 0, "text").jsonPrimitive.content
+        assertTrue(last, last.startsWith(Prompt.NUDGE) && last.endsWith("two"))
     }
 
     @Test

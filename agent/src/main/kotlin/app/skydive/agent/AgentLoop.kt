@@ -45,6 +45,16 @@ class AgentLoop(
     private val tools: ToolParser,
     private val maxSteps: Int = 40,
 ) {
+    /** [app] is where the results opened. It is null until the next screen is read. */
+    private data class Search(
+        val words: String,
+        val app: String?,
+    )
+
+    private var lastSearch: Search? = null
+    private var loading = false
+    private var unproven = 0
+
     private class Stop(
         val outcome: Outcome,
     ) : Exception()
@@ -72,12 +82,15 @@ class AgentLoop(
         var screen = first
         var results = emptyList<ToolResult>()
         var idle = 0
+        var silent = 0
         repeat(maxSteps) {
             user.working("Thinking")
             val calls = session.step(Observation(results, ScreenPrompt.of(screen))).toList()
-            if (calls.isEmpty()) return Outcome(true, "Done.")
+            if (calls.isEmpty() && ++silent > 1) return Outcome(false, "I stopped, but I can't tell if it worked.")
             results = runCalls(calls, screen)
-            val next = readable()
+            val next = if (loading) loaded(screen) else readable()
+            loading = false
+            lastSearch?.let { if (it.app == null) lastSearch = it.copy(app = next.packageName) }
             idle = if (next.layout == screen.layout) idle + 1 else 0
             if (idle >= MAX_IDLE) return Outcome(false, "I'm stuck: nothing on the screen is changing.")
             screen = next
@@ -114,7 +127,7 @@ class AgentLoop(
     ): Done =
         when (val step = tools.parse(call, screen)) {
             is Step.Invalid -> Done(step.reason, isError = true)
-            is Step.Finish -> throw Stop(Outcome(true, step.summary))
+            is Step.Finish -> finish(step, screen)
             is Step.Say -> Done("Said.").also { user.say(step.text) }
             is Step.Ask -> Done("The user answered: ${user.ask(step.question)}", stopsBatch = true)
             is Step.Wait ->
@@ -125,13 +138,65 @@ class AgentLoop(
             is Step.Act -> act(step, screen)
         }
 
+    /** Ends the task. A success counts only when its proof is really on the screen. */
+    private fun finish(
+        step: Step.Finish,
+        screen: ScreenSnapshot,
+    ): Done {
+        val end =
+            when {
+                !step.worked -> Outcome(false, step.summary)
+                Evidence.isOn(screen, step.evidence) -> Outcome(true, step.summary)
+                ++unproven >= MAX_UNPROVEN -> Outcome(false, UNPROVEN)
+                else -> null
+            }
+        if (end != null) throw Stop(end)
+        return Done(
+            "Not finished: those words aren't on the newest screen. If the task is done, copy the words that " +
+                "show it. If it isn't, carry on, or finish with worked false.",
+            isError = true,
+        )
+    }
+
+    /** The results of a search are easy to miss while they load, and then the same search starts over. */
+    private fun repeats(
+        step: Step.Act,
+        screen: ScreenSnapshot,
+    ): Boolean {
+        val words = step.search?.trim()?.lowercase() ?: return false
+        val app = (step.action as? PhoneAction.OpenLink)?.app ?: screen.packageName
+        return lastSearch == Search(words, app)
+    }
+
     private suspend fun act(
+        step: Step.Act,
+        screen: ScreenSnapshot,
+    ): Done {
+        if (repeats(step, screen)) {
+            lastSearch = null // Said once. A search that is really needed again goes through.
+            return Done(
+                "Not done: you just searched for that here. Look for the results on the new screen, or wait for " +
+                    "them. Search again only if they really aren't there.",
+                isError = true,
+            )
+        }
+        val done = work(step, screen)
+        if (!done.isError) {
+            loading = step.search != null || opens(step.action)
+            step.search?.let { lastSearch = Search(it.trim().lowercase(), null) }
+        }
+        return done
+    }
+
+    private suspend fun work(
         step: Step.Act,
         screen: ScreenSnapshot,
     ): Done {
         user.working(Progress.of(step.action, screen))
         val (done, now) = attempt(step.action, screen)
-        if (!step.thenEnter || done.isError) return done
+        if (done.isError) return done
+        if (opens(step.action)) return Done(opened(step.action), stopsBatch = true)
+        if (!step.thenEnter) return done
         val typed = (step.action as? PhoneAction.TypeText)?.text?.trim()
         val field = now?.nodes?.singleOrNull { it.editable && it.focused && !it.secret && it.text.trim() == typed }
         if (now == null || field == null) {
@@ -141,7 +206,7 @@ class AgentLoop(
         return if (enter.isError) {
             Done("Typed, but Enter wasn't pressed. ${enter.text}", isError = true)
         } else {
-            Done("Typed and pressed Enter.", stopsBatch = true)
+            Done("Searched. $RESULTS", stopsBatch = true)
         }
     }
 
@@ -178,6 +243,36 @@ class AgentLoop(
                 "do that. Otherwise don't try this again."
         }
 
+    private fun opens(action: PhoneAction) =
+        when (action) {
+            is PhoneAction.OpenApp, is PhoneAction.OpenLink, is PhoneAction.OpenSettings -> true
+            is PhoneAction.SetTimer, is PhoneAction.SetAlarm -> true
+            else -> false
+        }
+
+    private fun opened(action: PhoneAction) =
+        when (action) {
+            is PhoneAction.SetTimer ->
+                "The clock app accepted a timer of ${action.seconds} seconds. Don't set it again. " +
+                    "Check that it is on the screen."
+            is PhoneAction.SetAlarm ->
+                "The clock app accepted the alarm. Don't set it again. Check that it is on the screen."
+            is PhoneAction.OpenLink -> "Opened. $RESULTS"
+            else -> "Done."
+        }
+
+    /** Waits until a page that was just opened shows something new and stops moving, within limits. */
+    private suspend fun loaded(before: ScreenSnapshot): ScreenSnapshot {
+        var last = readable()
+        repeat(LOADS) {
+            delay(LOAD_EVERY_MS)
+            val next = readable()
+            if (next.layout == last.layout && next.layout != before.layout) return next
+            last = next
+        }
+        return last
+    }
+
     private suspend fun readable(): ScreenSnapshot {
         repeat(LOOKS) {
             when (val reading = phone.look()) {
@@ -193,6 +288,12 @@ class AgentLoop(
     private companion object {
         const val WAIT_MS = 2_000L
         const val LOOKS = 20
+        const val LOADS = 6
+        const val LOAD_EVERY_MS = 400L
+        const val MAX_UNPROVEN = 3
+        const val UNPROVEN = "I tried, but I couldn't see on the screen that it worked."
+        const val RESULTS =
+            "If the results aren't on the new screen yet, wait for them. Don't search for the same thing again."
         const val LOOK_EVERY_MS = 300L
 
         /** Enough waits for a long ad, few enough to notice a dead end. */

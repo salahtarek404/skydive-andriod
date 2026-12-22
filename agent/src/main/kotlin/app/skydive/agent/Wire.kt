@@ -19,6 +19,8 @@ object Wire {
     data class Reply(
         val calls: List<ToolCall>,
         val message: String = "",
+        /** Which model answered, so the owner can see what a slow step was waiting for. */
+        val model: String = "",
     )
 
     @Serializable

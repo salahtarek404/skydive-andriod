@@ -17,11 +17,13 @@ class TaskTimes(
     private var ai = 0L
     private var talk = 0L
     private var steps = 0
+    private val models = linkedMapOf<String, Int>()
 
     fun summary(): String {
         val total = clock() - started
         return "Took ${seconds(total)} s: ${seconds(ai)} s waiting for the AI in $steps steps, " +
-            "${seconds(talk)} s talking, ${seconds(total - ai - talk)} s using the phone."
+            "${seconds(talk)} s talking, ${seconds(total - ai - talk)} s using the phone." +
+            models.entries.joinToString("") { " ${it.key}: ${it.value}." }
     }
 
     private fun seconds(ms: Long) = (ms + 500) / 1000
@@ -37,6 +39,7 @@ class TaskTimes(
                             steps++
                             try {
                                 emitAll(session.step(observation))
+                                if (session.model.isNotEmpty()) models.merge(session.model, 1, Int::plus)
                             } finally {
                                 ai += clock() - before
                             }

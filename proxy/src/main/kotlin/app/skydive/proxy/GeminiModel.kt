@@ -6,8 +6,13 @@ import app.skydive.agent.ToolCall
 import app.skydive.agent.ToolResult
 import app.skydive.agent.Tools
 import app.skydive.agent.Wire
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.future.await
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.time.withTimeoutOrNull
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -42,6 +47,8 @@ class GeminiModel(
     private val models: List<String> = DEFAULT_MODELS,
     private val server: String = "https://generativelanguage.googleapis.com",
     private val patience: Duration = Duration.ofSeconds(7),
+    /** How long a model may think before the next one is asked as well. */
+    private val headStart: Duration = Duration.ofMillis(3500),
 ) : Model {
     private val client =
         HttpClient
@@ -83,13 +90,14 @@ class GeminiModel(
     ) : Conversation {
         private val history = mutableListOf<Turn>()
         private val asked = mutableMapOf<String, Asked>()
+        private var losses = 0
         private var current = models.indices.firstOrNull { now() >= (restUntil[models[it]] ?: 0) } ?: models.lastIndex
 
         override suspend fun step(observation: Observation): Answer {
             var tokens = 0L
             val deadline = now() + STEP_MS
             repeat(TRIES) {
-                val response = ask(observation, deadline)
+                val (model, response) = ask(observation, deadline)
                 tokens += cost(response.obj("usageMetadata"))
                 val candidate = response.list("candidates").firstOrNull() as? JsonObject
                 stopProblem(response, candidate)?.let { throw ModelException(it) }
@@ -99,8 +107,8 @@ class GeminiModel(
                 if (candidate.text("finishReason") != "STOP" || (reply.calls.isEmpty() && reply.message.isEmpty())) {
                     return@repeat
                 }
-                history += Turn(observation.results, checkNotNull(content), models[current])
-                return Answer(reply, tokens)
+                history += Turn(observation.results, checkNotNull(content), model)
+                return Answer(reply.copy(model = model), tokens)
             }
             throw ModelException("The AI's answer didn't make sense. Please try again.")
         }
@@ -108,12 +116,12 @@ class GeminiModel(
         private suspend fun ask(
             observation: Observation,
             deadline: Long,
-        ): JsonObject {
+        ): Pair<String, JsonObject> {
             while (true) {
-                val model = models[current]
+                val (model, outcome) = race(observation, deadline)
                 val failure =
-                    when (val outcome = send(model, body(observation, model), deadline)) {
-                        is Outcome.Answered -> return outcome.json
+                    when (outcome) {
+                        is Outcome.Answered -> return model to outcome.json
                         is Outcome.Failed -> outcome
                     }
                 val left = deadline - now()
@@ -129,6 +137,45 @@ class GeminiModel(
             }
         }
 
+        /**
+         * Asks the current model, and the next one too when there is no answer after [headStart]. The first
+         * good answer wins. A model that loses twice in a row hands over the rest of the task.
+         */
+        private suspend fun race(
+            observation: Observation,
+            deadline: Long,
+        ): Pair<String, Outcome> =
+            coroutineScope {
+                suspend fun answer(model: String) = model to send(model, body(observation, model), deadline)
+                val main = models[current]
+                val first = async { answer(main) }
+                val backup = models.getOrNull(current + 1)
+                val early = if (backup == null) first.await() else withTimeoutOrNull(headStart) { first.await() }
+                if (early != null || backup == null) {
+                    losses = 0
+                    return@coroutineScope early ?: first.await()
+                }
+                val second = async { answer(backup) }
+                var winner =
+                    select {
+                        first.onAwait { it }
+                        second.onAwait { it }
+                    }
+                if (winner.second is Outcome.Failed) {
+                    winner =
+                        if (winner.first == main) second.await() else first.await()
+                }
+                coroutineContext.cancelChildren()
+                losses = if (winner.first == main) 0 else losses + 1
+                if (losses >= MAX_LOSSES || winner.second is Outcome.Failed) {
+                    restUntil[main] = now() + REST_MS
+                    current++
+                    losses = 0
+                    log.info("Switching to {} for this task.", backup)
+                }
+                winner
+            }
+
         /** Only the newest screen is sent. Older ones cost a lot and say nothing about the present. */
         private fun body(
             observation: Observation,
@@ -138,11 +185,11 @@ class GeminiModel(
                 "systemInstruction",
             ) { putJsonArray("parts") { addJsonObject { put("text", Prompt.core) } } }
             putJsonArray("contents") {
-                for (turn in history) {
-                    add(user(turn.results, null))
+                history.forEachIndexed { index, turn ->
+                    add(user(turn.results, null, index == 0))
                     add(turn.answerFor(model))
                 }
-                add(user(observation.results, observation.screen))
+                add(user(observation.results, observation.screen, history.isEmpty()))
             }
             putJsonArray("tools") { addJsonObject { put("functionDeclarations", tools) } }
             putJsonObject("toolConfig") { putJsonObject("functionCallingConfig") { put("mode", "VALIDATED") } }
@@ -155,11 +202,12 @@ class GeminiModel(
         private fun user(
             results: List<ToolResult>,
             screen: String?,
+            first: Boolean,
         ) = buildJsonObject {
             put("role", "user")
             putJsonArray("parts") {
                 if (results.isEmpty()) {
-                    val start = "The owner's task: $task"
+                    val start = if (first) "The owner's task: $task" else Prompt.NUDGE
                     addJsonObject { put("text", if (screen == null) start else "$start\n\n$screen") }
                 }
                 results.forEachIndexed { index, result ->
@@ -286,6 +334,7 @@ class GeminiModel(
         private val log = LoggerFactory.getLogger("skydive")
         private const val MAX_OUTPUT = 8_000
         private const val TRIES = 2
+        private const val MAX_LOSSES = 2
         private const val OK = 200
         private const val BUSY = 429
         private const val OVERLOADED = 503
