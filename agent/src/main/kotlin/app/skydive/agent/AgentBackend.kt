@@ -1,15 +1,18 @@
 package app.skydive.agent
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 
 /** One call the model wants to make. [input] is untrusted until [ToolParser] has checked it. */
+@Serializable
 data class ToolCall(
     val id: String,
     val name: String,
     val input: JsonObject,
 )
 
+@Serializable
 data class ToolResult(
     val callId: String,
     val text: String,
@@ -17,6 +20,7 @@ data class ToolResult(
 )
 
 /** What the model gets each step: the results of its last calls, then the screen as it is now. */
+@Serializable
 data class Observation(
     val results: List<ToolResult>,
     val screen: String,
