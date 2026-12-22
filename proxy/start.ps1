@@ -13,4 +13,5 @@ if (-not $env:ANTHROPIC_API_KEY) {
     $env:ANTHROPIC_API_KEY = [System.Net.NetworkCredential]::new("", $secret).Password
 }
 if (-not $env:SKYDIVE_DATA) { $env:SKYDIVE_DATA = Join-Path $PSScriptRoot "skydive-data" }
+Write-Host "If Windows asks about the firewall, allow private networks, so your phone can connect."
 & (Join-Path $PSScriptRoot "bin\proxy.bat")

@@ -2,9 +2,8 @@
 
 A voice-controlled phone agent for Android, based on [skydive-ios](https://github.com/WolfCustoms-Agent/skydive-ios).
 
-**Status: Phase 1 in progress.** The app reads the screen, taps, scrolls and types through Android's
-accessibility service. The agent loop exists but isn't connected to an AI provider yet, and there is no
-voice. The app has no internet permission.
+**Status: Phase 1 in progress.** You can type or speak a task. The app sends the words on the screen to your
+own small server, which asks Claude what to do next. Screenshots aren't used yet.
 
 ## Safety
 
@@ -13,9 +12,27 @@ the gate can create one, so no other code can skip these rules:
 
 - Banking, payment and password apps are never read or touched.
 - Password, PIN, card and one-time-code fields are never read or typed in.
-- Send, Pay, Delete and similar actions need a yes. This version stops at them, because the confirmation
-  comes in a later phase.
+- Send, Pay, Delete and similar actions need a spoken yes. Anything else, silence included, is a no.
 - Actions chosen from an old screen are dropped.
+
+## Server
+
+The API key stays on the server and never reaches the phone. To run it on a Windows PC, unpack
+`skydive-server.zip`, open `start.cmd` and paste your Claude API key. It needs Java 17 or later and finds the
+one in Android Studio. Scan the code it shows with the phone, on the same Wi-Fi, and tap Pair.
+
+The first start creates a pairing code and a certificate in `skydive-data`. Keep that folder private. The app
+accepts only that certificate. The server writes no tasks or screens to disk or to its log.
+
+| Setting | Meaning |
+| --- | --- |
+| `ANTHROPIC_API_KEY` | Your key. `start.cmd` asks for it if it isn't set |
+| `SKYDIVE_DAILY_TOKENS` | Stops the AI after this many tokens a day (1,000,000) |
+| `SKYDIVE_MODEL` | The Claude model (`claude-opus-5-6`, which needs 30-day data retention on your account) |
+| `SKYDIVE_DATA`, `PORT` | The data folder and the port (8787) |
+| `SKYDIVE_BEHIND_TLS=1` | For a host that adds HTTPS itself. The app refuses servers without HTTPS |
+
+If a safety filter declines a request, the server lets Anthropic retry it on another Claude model.
 
 ## Build
 
@@ -23,6 +40,7 @@ You need JDK 21 and the Android SDK (platform 36). Android 11 is the oldest supp
 
 ```
 ./gradlew assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
+./gradlew :proxy:distZip             # proxy/build/distributions/skydive-server.zip
 ./gradlew test ktlintCheck detekt    # unit tests and code checks
 python3 qa/smoke.py app/build/outputs/apk/debug/app-debug.apk   # needs a running emulator
 ```
@@ -37,8 +55,11 @@ On Windows, use `gradlew.bat`.
 | `core/commands` | Gesture limits, typed commands, finding elements |
 | `core/safety` | The safety gate |
 | `agent` | The agent loop, its tools and prompt, and the interface for AI providers |
+| `backend/official` | Talks to the server and checks its certificate |
+| `proxy` | The server that holds the API key |
+| `device/voice` | Speech in and out, with the phone's own services |
 | `device/accessibility` | The accessibility service, screen reader and driver |
-| `app` | Setup steps, the self-test and typed commands |
+| `app` | Setup, tasks, pairing, the self-test and typed commands |
 
 ## Licence
 

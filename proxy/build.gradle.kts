@@ -25,6 +25,7 @@ dependencies {
 
 distributions {
     main {
-        contents { from("start.ps1") }
+        distributionBaseName = "skydive-server"
+        contents { from("start.ps1", "start.cmd") }
     }
 }
