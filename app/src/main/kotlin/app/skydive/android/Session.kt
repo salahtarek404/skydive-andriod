@@ -182,7 +182,8 @@ class Session(
                     }
                 }
             // An answer too long for the pill gets its own card, which stays until the owner closes it.
-            val report = outcome.message.isReport()
+            // So does a failure: a message that vanishes leaves no clue why nothing happened.
+            val report = !outcome.finished || outcome.message.isReport()
             if (report) connection.card.show(outcome.message)
             user.say(outcome.message)
             log(times.summary())
