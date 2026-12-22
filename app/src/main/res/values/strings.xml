@@ -13,7 +13,7 @@
     <string name="setup_info">Open App info</string>
 
     <string name="test_title">Test taps and typing</string>
-    <string name="test_intro">Skydive opens each app you pick, taps its search box, types “skydive test”, clears it and leaves. It never presses Enter or sends anything. Keep the phone unlocked and don’t touch it while it runs.</string>
+    <string name="test_intro">Skydive opens each app you pick, taps its search box, types “skydive test”, clears it and leaves. If an app opens on another page, it goes back or closes a pop-up first. It never presses Continue or Agree, and never presses Enter or sends anything. Keep the phone unlocked and don’t touch it while it runs.</string>
     <string name="test_run">Start test</string>
     <string name="test_stop">Stop test</string>
     <string name="test_need_access">Turn on screen access first.</string>

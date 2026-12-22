@@ -44,7 +44,10 @@ class SelfTestTest {
                 }
             val result = SelfTest(phone.gated).check(notes)
             assertFalse(result.passed)
-            assertEquals("The typed text didn't appear.", result.detail)
+            assertTrue(
+                result.detail,
+                result.detail.startsWith("The typed text didn't appear. (1 elements, 1 text fields"),
+            )
         }
 
     @Test
@@ -52,7 +55,7 @@ class SelfTestTest {
         runTest {
             val result = SelfTest(FakePhone().gated).check(notes)
             assertFalse(result.passed)
-            assertEquals("The app didn't open. $HOME is in front.", result.detail)
+            assertEquals("The app didn't open. ($HOME is in front.)", result.detail)
         }
 
     @Test
@@ -72,5 +75,80 @@ class SelfTestTest {
             val phone = FakePhone()
             assertFalse(SelfTest(phone.gated).check(InstalledApp("Bitwarden", "com.x8bit.bitwarden")).passed)
             assertFalse(phone.done.any { it is PhoneAction.OpenApp })
+        }
+
+    @Test
+    fun `taps the search box, not a chip that only has search in its id`() =
+        runTest {
+            val chip = button("Gas").copy(resourceName = "search_omnibox_chip")
+            val phone =
+                FakePhone { action, target ->
+                    when (action) {
+                        is PhoneAction.OpenApp -> show(APP, chip, button("Search here"))
+                        is PhoneAction.Tap ->
+                            if (target?.text ==
+                                "Search here"
+                            ) {
+                                show(APP, field("Search", focused = true))
+                            }
+                        is PhoneAction.TypeText -> show(APP, field("Search", action.text, focused = true))
+                        else -> Unit
+                    }
+                }
+            val result = SelfTest(phone.gated).check(notes)
+            assertTrue(result.detail, result.passed)
+            assertTrue(result.detail, "Search here" in result.detail)
+        }
+
+    @Test
+    fun `looks again when the screen moves before the tap`() =
+        runTest {
+            val phone = searchable()
+            // The gate reads the screen again before acting. The search button has moved by then.
+            phone.beforeRead = { read ->
+                if (phone.front == APP && read == 5L) phone.show(APP, *Array(9) { button("Row $it") }, button("Search"))
+            }
+            val result = SelfTest(phone.gated).check(notes)
+            assertTrue(result.detail, result.passed)
+        }
+
+    @Test
+    fun `failure details never repeat words from the screen`() =
+        runTest {
+            val phone =
+                FakePhone { action, _ ->
+                    if (action is PhoneAction.OpenApp) show(APP, button("Dinner with Sam"), button("Inbox"))
+                }
+            val detail = SelfTest(phone.gated).check(notes).detail
+            assertTrue(detail, detail.startsWith("No search box found. (2 elements"))
+            assertFalse(detail, "Sam" in detail || "Inbox" in detail)
+        }
+
+    @Test
+    fun `goes back from a deeper page and closes a pop-up to reach the search box`() =
+        runTest {
+            val phone =
+                FakePhone { action, target ->
+                    when {
+                        action is PhoneAction.OpenApp -> show(APP, button("Storage"), button("Account"))
+                        action == PhoneAction.Global(GlobalKey.BACK) -> show(APP, button("Continue"), button("Not now"))
+                        target?.text == "Not now" -> show(APP, button("Search"))
+                        target?.text == "Search" -> show(APP, field("Search", focused = true))
+                        action is PhoneAction.TypeText -> show(APP, field("Search", action.text, focused = true))
+                    }
+                }
+            val result = SelfTest(phone.gated).check(notes)
+            assertTrue(result.detail, result.passed)
+        }
+
+    @Test
+    fun `never presses Continue or Agree for the user`() =
+        runTest {
+            val phone =
+                FakePhone { action, _ ->
+                    if (action is PhoneAction.OpenApp) show(APP, button("Continue"), button("Agree"))
+                }
+            assertFalse(SelfTest(phone.gated).check(notes).passed)
+            assertFalse(phone.done.any { it is PhoneAction.Tap })
         }
 }

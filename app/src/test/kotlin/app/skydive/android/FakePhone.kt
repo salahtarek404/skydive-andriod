@@ -27,12 +27,16 @@ internal class FakePhone(
 ) : PhoneDriver {
     val done = mutableListOf<PhoneAction>()
     private var reads = 0L
+
+    /** Lets a test change the screen just before a given read. */
+    var beforeRead: (Long) -> Unit = {}
     private var now = 0L
 
     val gated = GatedPhone(this, SafetyGate(BlockedApps(), { it }, { "en" }, ::tick))
 
     override suspend fun read(): Reading {
         val id = ++reads
+        beforeRead(id)
         return Reading.Screen(
             ScreenSnapshot(
                 id = id,

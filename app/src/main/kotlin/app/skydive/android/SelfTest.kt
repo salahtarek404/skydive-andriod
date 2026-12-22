@@ -1,12 +1,15 @@
 package app.skydive.android
 
 import app.skydive.core.model.GlobalKey
+import app.skydive.core.model.NodeId
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
 import app.skydive.core.model.ScreenSnapshot
 import app.skydive.core.model.UiNode
 import app.skydive.core.safety.GatedPhone
+import app.skydive.core.safety.Rule
 import app.skydive.core.safety.SearchWords
+import app.skydive.core.safety.StepResult
 import kotlinx.coroutines.delay
 
 data class AppResult(
@@ -39,44 +42,94 @@ class SelfTest(
 
     private suspend fun checkSearchBox(app: InstalledApp): String {
         open(app)
+        reachSearch(app)
         val tapped = openSearch(app)
-        val screen = waitFor(app, "The search box disappeared.") { it.searchField() != null }
-        act(PhoneAction.TypeText(checkNotNull(screen.searchField()).id, SAMPLE), screen)
-        val typed = waitFor(app, "The typed text didn't appear.") { it.fieldShowing(SAMPLE) != null }
-        act(PhoneAction.TypeText(checkNotNull(typed.fieldShowing(SAMPLE)).id, ""), typed)
+        act(app, "The search box disappeared after tapping “$tapped”.", { it.searchField() }) {
+            PhoneAction.TypeText(it, SAMPLE)
+        }
+        act(app, "The typed text didn't appear.", { it.fieldShowing(SAMPLE) }) { PhoneAction.TypeText(it, "") }
         return "Tapped “$tapped”, then typed and cleared the text."
     }
 
     private suspend fun open(app: InstalledApp) {
-        act(PhoneAction.OpenApp(app.packageName), anyScreen())
+        val step = phone.perform(PhoneAction.OpenApp(app.packageName), anyScreen()).steps.single()
+        step.problem()?.let { throw Problem(it) }
         waitFor(app, "The app didn't open.") { it.nodes.isNotEmpty() }
+    }
+
+    /**
+     * Apps often reopen on a deeper page or show an ad or a pop-up first. Closes what can be closed
+     * and goes back until a search box shows. Never presses Continue, Agree or Allow: those can
+     * accept something, so they are the user's to press.
+     */
+    private suspend fun reachSearch(app: InstalledApp) {
+        repeat(MAX_DETOURS) {
+            if (appears(app) { it.searchTarget() != null }) return
+            val screen = anyScreen()
+            val close = screen.closeButton()
+            val step =
+                when {
+                    screen.packageName != app.packageName -> PhoneAction.OpenApp(app.packageName)
+                    close != null -> PhoneAction.Tap(close.id)
+                    else -> PhoneAction.Global(GlobalKey.BACK)
+                }
+            // A step that doesn't work out is fine. The next look shows where things stand.
+            phone.perform(step, screen)
+        }
+    }
+
+    private suspend fun appears(
+        app: InstalledApp,
+        ready: (ScreenSnapshot) -> Boolean,
+    ): Boolean {
+        repeat(SHORT_LOOKS) {
+            val reading = phone.look()
+            if (reading is Reading.Screen &&
+                reading.snapshot.packageName == app.packageName &&
+                ready(reading.snapshot)
+            ) {
+                return true
+            }
+            delay(LOOK_EVERY_MS)
+        }
+        return false
     }
 
     /** Taps until a text field for searching is ready. Always taps at least once. */
     private suspend fun openSearch(app: InstalledApp): String {
-        var tapped: String? = null
+        var tapped = ""
         repeat(MAX_TAPS) {
-            val screen = waitFor(app, "No search box found.") { it.searchField() != null || it.searchButton() != null }
-            val field = screen.searchField()
-            if (field?.focused == true && tapped != null) return checkNotNull(tapped)
-            val target = field ?: checkNotNull(screen.searchButton())
-            act(PhoneAction.Tap(target.id), screen)
+            val failure = if (tapped.isEmpty()) "No search box found." else "No search box after tapping “$tapped”."
+            val screen = waitFor(app, failure) { it.searchTarget() != null }
+            if (tapped.isNotEmpty() && screen.searchField()?.focused == true) return tapped
+            val target = act(app, failure, { it.searchTarget() }) { PhoneAction.Tap(it) }
             tapped = target.label.ifEmpty { target.resourceName }.take(MAX_NAME)
         }
-        return tapped ?: throw Problem("No search box found.")
+        return tapped
     }
 
+    /**
+     * Acts on the element that [pick] finds. If the screen moved in between, the gate refuses,
+     * and this looks again and picks from the new screen.
+     */
     private suspend fun act(
-        action: PhoneAction,
-        screen: ScreenSnapshot,
-    ) {
-        val problem =
-            phone
-                .perform(action, screen)
-                .steps
-                .single()
-                .problem()
-        if (problem != null) throw Problem(problem)
+        app: InstalledApp,
+        failure: String,
+        pick: (ScreenSnapshot) -> UiNode?,
+        action: (NodeId) -> PhoneAction,
+    ): UiNode {
+        repeat(STALE_TRIES) {
+            val screen = waitFor(app, failure) { pick(it) != null }
+            val target = checkNotNull(pick(screen))
+            val step = phone.perform(action(target.id), screen).steps.single()
+            if (step is StepResult.Refused && step.rule == Rule.STALE_SCREEN) {
+                delay(LOOK_EVERY_MS)
+            } else {
+                step.problem()?.let { throw Problem(it) }
+                return target
+            }
+        }
+        throw Problem("The screen kept moving.")
     }
 
     private suspend fun anyScreen(): ScreenSnapshot {
@@ -95,19 +148,18 @@ class SelfTest(
         failure: String,
         ready: (ScreenSnapshot) -> Boolean,
     ): ScreenSnapshot {
-        var seen = ""
+        var last: Reading? = null
         repeat(LOOKS) {
-            when (val reading = phone.look()) {
-                is Reading.Screen -> {
-                    seen = reading.snapshot.packageName
-                    if (seen == app.packageName && ready(reading.snapshot)) return reading.snapshot
-                }
-                is Reading.Blocked -> throw Problem("${reading.appName} is a protected app.")
-                is Reading.Unavailable -> Unit
+            val reading = phone.look()
+            if (reading is Reading.Blocked) throw Problem("${reading.appName} is a protected app.")
+            if (reading is Reading.Screen) {
+                val screen = reading.snapshot
+                if (screen.packageName == app.packageName && ready(screen)) return screen
             }
+            last = reading
             delay(LOOK_EVERY_MS)
         }
-        throw Problem(if (seen.isEmpty() || seen == app.packageName) failure else "$failure $seen is in front.")
+        throw Problem("$failure ${describe(last, app)}")
     }
 
     /** Best effort. A protected app in front keeps the gate closed, and that is fine here. */
@@ -119,6 +171,11 @@ class SelfTest(
     companion object {
         const val SAMPLE = "skydive test"
         private const val MAX_TAPS = 3
+        private const val STALE_TRIES = 5
+        private const val MAX_DETOURS = 5
+        private const val SHORT_LOOKS = 8
+        private val closeWords =
+            setOf("close", "dismiss", "later", "maybe later", "no thanks", "not now", "skip", "skip ad", "skip ads")
         private const val MAX_NAME = 40
         private const val LOOKS = 24
         private const val LOOK_EVERY_MS = 300L
@@ -132,19 +189,44 @@ class SelfTest(
             return fields.firstOrNull(SearchWords::matches) ?: fields.singleOrNull { it.focused }
         }
 
-        internal fun ScreenSnapshot.searchButton(): UiNode? {
-            val named =
-                nodes.filter {
-                    !it.editable &&
-                        usable(
-                            it,
-                        ) &&
-                        clickTarget(it) != null &&
-                        SearchWords.matches(it)
-                }
-            // Prefer a real search box or icon over a long row that only mentions searching.
-            return named.filter { it.clickable }.minByOrNull { it.label.length }
-                ?: named.minByOrNull { it.label.length }
+        internal fun ScreenSnapshot.searchButton(): UiNode? =
+            nodes
+                .filter { !it.editable && usable(it) && clickTarget(it) != null && SearchWords.matches(it) }
+                // A visible name beats an id, because every chip in a search bar can carry "search" in its id.
+                // Then prefer a real button, and a short name over a long row that only mentions searching.
+                .minWithOrNull(
+                    compareBy({ !SearchWords.namedIn(it) }, { !it.clickable }, { it.label.length }),
+                )
+
+        /** A button that only closes something. The whole name must match, so "Close account" doesn't. */
+        internal fun ScreenSnapshot.closeButton(): UiNode? =
+            nodes.firstOrNull { node ->
+                node.clickable && usable(node) && node.labels.any { it.trim().lowercase() in closeWords }
+            }
+
+        internal fun ScreenSnapshot.searchTarget(): UiNode? = searchField() ?: searchButton()
+
+        /**
+         * What the last look found, to explain a failure. Holds counts only, never words from the
+         * screen, because people share these results.
+         */
+        internal fun describe(
+            reading: Reading?,
+            app: InstalledApp,
+        ): String {
+            if (reading is Reading.Unavailable) return "(${reading.reason})"
+            val screen = (reading as? Reading.Screen)?.snapshot ?: return ""
+            if (screen.packageName != app.packageName) return "(${screen.packageName} is in front.)"
+            val named = screen.nodes.filter(SearchWords::matches)
+            val facts =
+                listOfNotNull(
+                    "${screen.nodes.size} elements",
+                    "${screen.nodes.count { it.editable }} text fields",
+                    "${named.size} named search, ${named.count { screen.usable(it) }} of them reachable",
+                    "${screen.windows.size} windows",
+                    "list cut short".takeIf { screen.truncated },
+                )
+            return facts.joinToString(", ", "(", ")")
         }
 
         internal fun ScreenSnapshot.fieldShowing(text: String): UiNode? =
