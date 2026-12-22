@@ -1,12 +1,14 @@
 package app.skydive.android
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -15,35 +17,82 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.skydive.backend.official.ServerBackend
 import app.skydive.device.accessibility.SkydiveService
+import android.provider.Settings as SystemSettings
 
 class MainActivity : ComponentActivity() {
     private var apps by mutableStateOf(emptyList<InstalledApp>())
+    private var offeredLink by mutableStateOf("")
+    private var waitingTask: (() -> Unit)? = null
+
+    // The task runs either way. Without the microphone, risky steps are refused.
+    private val askForMicrophone =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+            waitingTask?.invoke()
+            waitingTask = null
+        }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val session = (application as SkydiveApp).session
+        val settings = (application as SkydiveApp).settings
+        if (savedInstanceState == null) offer(intent)
         setContent {
             MaterialTheme(if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()) {
                 val connection by SkydiveService.connection.collectAsStateWithLifecycle()
                 val state by session.state.collectAsStateWithLifecycle()
+                val stored by settings.state.collectAsStateWithLifecycle()
                 HomeScreen(
                     connected = connection != null,
                     state = state,
+                    link = LinkState(stored.server, stored.onlineSpeech, offeredLink),
                     candidates = SelfTest.candidates(apps),
                     licenses = ::licenses,
                     actions =
                         HomeActions(
-                            openAccessibility = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                            openAccessibility = { startActivity(Intent(SystemSettings.ACTION_ACCESSIBILITY_SETTINGS)) },
                             openAppInfo = ::openAppInfo,
                             runTest = { chosen -> connection?.let { session.test(it, chosen) } },
                             stop = session::stop,
                             share = ::share,
                             runCommands = { lines -> connection?.let { session.commands(it, lines, apps) } },
+                            pair = settings::pair,
+                            unpair = {
+                                offeredLink = ""
+                                settings.unpair()
+                            },
+                            runTask = { text ->
+                                val server = stored.server
+                                val phone = connection
+                                if (server != null && phone != null) {
+                                    withMicrophone { session.task(phone, text, ServerBackend(server), apps) }
+                                }
+                            },
+                            allowOnlineSpeech = settings::allowOnlineSpeech,
                         ),
                 )
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        offer(intent)
+    }
+
+    /** Any app or website can open a pairing link, so it only fills in the box. */
+    private fun offer(intent: Intent) {
+        if (intent.action == Intent.ACTION_VIEW) offeredLink = intent.dataString.orEmpty()
+    }
+
+    private fun withMicrophone(task: () -> Unit) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+            task()
+        } else {
+            waitingTask = task
+            askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
@@ -53,7 +102,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun openAppInfo() {
-        startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        startActivity(
+            Intent(SystemSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+        )
     }
 
     /** Opens the share sheet. The user picks where the results go, or nowhere. */

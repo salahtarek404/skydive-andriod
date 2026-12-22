@@ -2,10 +2,19 @@ package app.skydive.android
 
 import android.app.Application
 import android.content.Intent
+import app.skydive.device.voice.MicrophoneService
+import app.skydive.device.voice.PhoneVoice
 
 /** Holds the session, so a running test survives the screen being closed or rotated. */
 class SkydiveApp : Application() {
-    val session by lazy { Session(returnToApp = ::showApp) }
+    val settings by lazy { Settings(this) }
+    val session by lazy {
+        Session(
+            returnToApp = ::showApp,
+            voice = PhoneVoice(this, allowOnline = { settings.state.value.onlineSpeech }),
+            microphone = MicrophoneService.control(this),
+        )
+    }
 
     private fun showApp() {
         startActivity(

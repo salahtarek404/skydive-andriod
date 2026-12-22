@@ -1,9 +1,14 @@
 package app.skydive.android
 
+import app.skydive.agent.AgentBackend
+import app.skydive.agent.AgentLoop
+import app.skydive.agent.ToolParser
 import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
 import app.skydive.device.accessibility.Connection
+import app.skydive.device.voice.Microphone
+import app.skydive.device.voice.VoiceIo
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -21,11 +26,14 @@ data class SessionState(
     val current: InstalledApp? = null,
     val results: List<AppResult> = emptyList(),
     val commandLog: List<String> = emptyList(),
+    val taskLog: List<String> = emptyList(),
 )
 
 /** Runs one job at a time in the service, so it carries on while other apps are in front. */
 class Session(
     private val returnToApp: () -> Unit,
+    private val voice: VoiceIo,
+    private val microphone: Microphone,
 ) {
     private val mutable = MutableStateFlow(SessionState())
     val state: StateFlow<SessionState> = mutable.asStateFlow()
@@ -39,6 +47,7 @@ class Session(
         connection: Connection,
         apps: List<InstalledApp>,
     ) = start(connection) {
+        leaveSkydive(connection)
         mutable.update { it.copy(planned = apps, results = emptyList()) }
         val test = SelfTest(connection.phone)
         apps.forEachIndexed { index, app ->
@@ -54,6 +63,7 @@ class Session(
         lines: List<String>,
         apps: List<InstalledApp>,
     ) = start(connection) {
+        leaveSkydive(connection)
         mutable.update { it.copy(commandLog = emptyList()) }
         val runner = CommandRunner(connection.phone, apps)
         for (line in lines) {
@@ -69,8 +79,35 @@ class Session(
         }
     }
 
+    /** Runs one task with the AI. With no [text], listens for the task first. */
+    fun task(
+        connection: Connection,
+        text: String?,
+        backend: AgentBackend,
+        apps: List<InstalledApp>,
+    ) = start(connection, returnAfter = false) {
+        mutable.update { it.copy(taskLog = emptyList()) }
+        // Android only allows listening over other apps when it starts while Skydive is in front.
+        microphone.open()
+        try {
+            val user = VoiceUser(voice, { connection.pill.show(it, ::stop) }, ::log)
+            val task = text ?: user.task() ?: return@start
+            log("“$task”")
+            connection.pill.show("Working on it", ::stop)
+            leaveSkydive(connection)
+            val parser = ToolParser { name -> AppCatalog.find(apps, name)?.packageName }
+            user.say(AgentLoop(backend, connection.phone, user, parser).run(task).message)
+            delay(LAST_WORDS_MS)
+        } finally {
+            microphone.close()
+        }
+    }
+
+    private fun log(line: String) = mutable.update { it.copy(taskLog = it.taskLog + line) }
+
     private fun start(
         connection: Connection,
+        returnAfter: Boolean = true,
         work: suspend () -> Unit,
     ) {
         if (job?.isActive == true) return
@@ -79,13 +116,12 @@ class Session(
             connection.scope.launch {
                 try {
                     connection.pill.show("Starting", ::stop)
-                    leaveSkydive(connection)
                     work()
                 } finally {
                     withContext(NonCancellable) {
                         mutable.update { it.copy(running = false, current = null) }
                         connection.pill.hide()
-                        returnToApp()
+                        if (returnAfter) returnToApp()
                     }
                 }
             }
@@ -105,6 +141,7 @@ class Session(
     }
 
     private companion object {
+        const val LAST_WORDS_MS = 2_000L
         const val HOME_CHECKS = 10
         const val HOME_CHECK_MS = 200L
     }

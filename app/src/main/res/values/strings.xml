@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Skydive</string>
-    <string name="intro">This early version proves that Skydive can tap and type in your apps. There is no voice or AI yet, and nothing leaves your phone.</string>
+    <string name="intro">Tell Skydive what to do and it taps and types in your apps for you. This is an early test version.</string>
 
     <string name="setup_title">Set up</string>
     <string name="setup_on">Screen access is on.</string>
@@ -11,6 +11,22 @@
     <string name="setup_restricted">Is the switch greyed out? Android 13 and later block it for apps installed outside the Play Store. Try the switch once, then open App info, tap ⋮ at the top right and choose Allow restricted settings.</string>
     <string name="setup_advanced">On Android 17, Advanced Protection can block this access completely. Skydive can’t work while it is on.</string>
     <string name="setup_info">Open App info</string>
+
+    <string name="task_title">Give it a task</string>
+    <string name="task_pair_intro">Start the Skydive server on your computer, then scan its code with your camera or paste its link here. Both must be on the same Wi-Fi.</string>
+    <string name="task_pair_label">Pairing link</string>
+    <string name="task_pair_bad">That isn’t a Skydive pairing link.</string>
+    <string name="task_pair_host">Pair with %1$s? During a task, the words on your screen go to this server and from there to its AI provider. Only pair with your own server.</string>
+    <string name="task_pair">Pair</string>
+    <string name="task_paired">Paired with %1$s.</string>
+    <string name="task_unpair">Unpair</string>
+    <string name="task_label">What should Skydive do?</string>
+    <string name="task_run">Start</string>
+    <string name="task_speak">Speak</string>
+    <string name="task_stop">Stop</string>
+    <string name="task_online">Allow online speech recognition</string>
+    <string name="task_online_detail">Off: your voice stays on this phone. On: if the phone can’t recognise speech by itself, its speech service may send your voice to its maker.</string>
+    <string name="task_note">Skydive asks out loud before it sends, pays or deletes, and only a spoken yes counts. Without the microphone, the answer is always no.</string>
 
     <string name="test_title">Test taps and typing</string>
     <string name="test_intro">Skydive opens each app you pick, taps its search box, types “skydive test”, clears it and leaves. If an app opens on another page, it goes back or closes a pop-up first. It never presses Continue or Agree, and never presses Enter or sends anything. Keep the phone unlocked and don’t touch it while it runs.</string>

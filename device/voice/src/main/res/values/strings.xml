@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="microphone_channel">Running task</string>
+    <string name="microphone_title">Skydive is working on your task</string>
+    <string name="microphone_text">It listens only after it asks you something.</string>
+</resources>

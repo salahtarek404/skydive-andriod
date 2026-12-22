@@ -39,6 +39,7 @@ private const val GOAL = 5
 fun HomeScreen(
     connected: Boolean,
     state: SessionState,
+    link: LinkState,
     candidates: List<InstalledApp>,
     licenses: () -> String,
     actions: HomeActions,
@@ -55,6 +56,7 @@ fun HomeScreen(
             Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineLarge)
             Text(stringResource(R.string.intro))
             SetupSection(connected, actions)
+            TaskSection(connected, state, link, actions)
             TestSection(connected, state, candidates, actions)
             CommandSection(connected, state, actions)
             AboutSection(licenses)
@@ -63,7 +65,7 @@ fun HomeScreen(
 }
 
 @Composable
-private fun Section(
+internal fun Section(
     title: String,
     content: @Composable ColumnScope.() -> Unit,
 ) {

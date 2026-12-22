@@ -11,8 +11,8 @@ android {
         applicationId = "app.skydive.android"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.2.0"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -40,6 +40,9 @@ dependencies {
     implementation(project(":core:commands"))
     implementation(project(":core:safety"))
     implementation(project(":device:accessibility"))
+    implementation(project(":device:voice"))
+    implementation(project(":agent"))
+    implementation(project(":backend:official"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)

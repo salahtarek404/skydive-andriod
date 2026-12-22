@@ -8,4 +8,9 @@ class HomeActions(
     val stop: () -> Unit,
     val share: (String) -> Unit,
     val runCommands: (List<String>) -> Unit,
+    val pair: (String) -> Unit,
+    val unpair: () -> Unit,
+    /** Null means listen for the task first. */
+    val runTask: (String?) -> Unit,
+    val allowOnlineSpeech: (Boolean) -> Unit,
 )
