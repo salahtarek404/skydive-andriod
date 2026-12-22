@@ -1,0 +1,355 @@
+{
+ "screen": {
+  "id": 14,
+  "packageName": "com.whatsapp",
+  "windows": [
+   {
+    "packageName": "com.whatsapp",
+    "bounds": {
+     "left": 0,
+     "top": 0,
+     "right": 1080,
+     "bottom": 2340
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": {
+     "screen": 14,
+     "index": 0
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 0,
+     "top": 91,
+     "right": 135,
+     "bottom": 226
+    },
+    "description": "Back",
+    "resourceName": "whatsapp_toolbar_home",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 1
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 135,
+     "top": 91,
+     "right": 270,
+     "bottom": 226
+    },
+    "description": "Profile picture",
+    "resourceName": "contact_photo_view",
+    "childResourceNames": [
+     "conversation_contact_photo",
+     "transition_start"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 2
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 270,
+     "top": 80,
+     "right": 695,
+     "bottom": 238
+    },
+    "resourceName": "conversation_contact",
+    "childText": "…",
+    "childResourceNames": [
+     "conversation_contact_name"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 3
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 695,
+     "top": 91,
+     "right": 831,
+     "bottom": 226
+    },
+    "description": "Video call",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 4
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 831,
+     "top": 91,
+     "right": 967,
+     "bottom": 226
+    },
+    "description": "Voice call",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 5
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 967,
+     "top": 91,
+     "right": 1080,
+     "bottom": 226
+    },
+    "description": "More options",
+    "resourceName": "menuitem_overflow",
+    "clickable": true,
+    "longClickable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 6
+    },
+    "role": "LIST",
+    "window": 0,
+    "bounds": {
+     "left": 0,
+     "top": 238,
+     "right": 1080,
+     "bottom": 1224
+    },
+    "resourceName": "list",
+    "scrollable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 7
+    },
+    "role": "OTHER",
+    "window": 0,
+    "bounds": {
+     "left": 0,
+     "top": 238,
+     "right": 1080,
+     "bottom": 301
+    },
+    "resourceName": "conversation_row_text",
+    "childText": "…",
+    "longClickable": true,
+    "parent": 6
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 8
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 48,
+     "top": 323,
+     "right": 412,
+     "bottom": 759
+    },
+    "resourceName": "sticker_1",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true,
+    "parent": 6
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 9
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 435,
+     "top": 323,
+     "right": 799,
+     "bottom": 759
+    },
+    "resourceName": "sticker_2",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true,
+    "parent": 6
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 10
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 0,
+     "top": 774,
+     "right": 1080,
+     "bottom": 1224
+    },
+    "resourceName": "conversation_row_sticker",
+    "childText": "…",
+    "clickable": true,
+    "longClickable": true,
+    "parent": 6
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 11
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 435,
+     "top": 954,
+     "right": 525,
+     "bottom": 1044
+    },
+    "description": "forward",
+    "resourceName": "action_button",
+    "clickable": true,
+    "longClickable": true,
+    "parent": 10
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 12
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 23,
+     "top": 1233,
+     "right": 897,
+     "bottom": 1369
+    },
+    "resourceName": "input_layout",
+    "childResourceNames": [
+     "input_layout_content"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 13
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 23,
+     "top": 1233,
+     "right": 158,
+     "bottom": 1368
+    },
+    "description": "Emoji, GIFs and stickers",
+    "resourceName": "emoji_picker_btn",
+    "clickable": true,
+    "parent": 12
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 14
+    },
+    "role": "FIELD",
+    "window": 0,
+    "bounds": {
+     "left": 158,
+     "top": 1251,
+     "right": 761,
+     "bottom": 1349
+    },
+    "resourceName": "entry",
+    "editable": true,
+    "focused": true,
+    "clickable": true,
+    "longClickable": true,
+    "parent": 12,
+    "hint": "Message"
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 15
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 761,
+     "top": 1233,
+     "right": 897,
+     "bottom": 1368
+    },
+    "description": "Attach",
+    "resourceName": "input_attach_button",
+    "clickable": true,
+    "longClickable": true,
+    "parent": 12
+   },
+   {
+    "id": {
+     "screen": 14,
+     "index": 16
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 919,
+     "top": 1230,
+     "right": 1054,
+     "bottom": 1365
+    },
+    "description": "Send",
+    "resourceName": "send",
+    "clickable": true,
+    "longClickable": true
+   }
+  ],
+  "tapArea": {
+   "left": 0,
+   "top": 80,
+   "right": 1080,
+   "bottom": 1380
+  },
+  "swipeArea": {
+   "left": 84,
+   "top": 114,
+   "right": 996,
+   "bottom": 1380
+  }
+ },
+ "asks": [
+  16
+ ],
+ "free": [
+  0,
+  13,
+  14,
+  15
+ ]
+}
