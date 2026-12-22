@@ -160,6 +160,16 @@ class GeminiModelTest {
     }
 
     @Test
+    fun `goes back to the first model when both are overloaded`() {
+        repeat(2) { answers.add(503 to "{}") }
+        answer("""{"functionCall":{"name":"wait","args":{}}}""")
+        val gemini = model("smart", "quick")
+        val reply = runBlocking { gemini.start("Open Maps").step(Observation(emptyList(), "Home")) }.reply
+        assertEquals("smart", reply.model)
+        assertEquals(listOf("smart", "quick", "smart").map { "$it:generateContent" }, paths)
+    }
+
+    @Test
     fun `asks a second model when the first is slow, and leaves a model that keeps losing`() {
         val gemini =
             GeminiModel(

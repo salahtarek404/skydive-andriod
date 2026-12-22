@@ -133,7 +133,11 @@ class GeminiModel(
                         current++
                         log.info("Switching to {} for this task.", models[current])
                     }
-                    failure.pause != null && left - failure.pause > SHORTEST_MS -> delay(failure.pause)
+                    failure.pause != null && left - failure.pause > SHORTEST_MS -> {
+                        delay(failure.pause)
+                        // Both are struggling, and the first may have recovered by now.
+                        if (failure.tryOther) current = 0
+                    }
                     else -> throw ModelException(failure.message, failure.cause)
                 }
             }
@@ -367,7 +371,7 @@ class GeminiModel(
         private const val OVERLOADED_PAUSE_MS = 3_000L
 
         /** Nobody waits longer than this for one step. The phone itself gives up after 90 seconds. */
-        private const val STEP_MS = 40_000L
+        private const val STEP_MS = 70_000L
         private const val REST_MS = 5 * 60 * 1000L
         private const val SHORTEST_MS = 5_000L
         private val CONNECT: Duration = Duration.ofSeconds(10)
