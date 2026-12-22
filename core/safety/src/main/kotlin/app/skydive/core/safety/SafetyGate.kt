@@ -151,6 +151,18 @@ class SafetyGate(
                 ) {
                     refuse(Rule.INVALID, "That kind of link isn't allowed.")
                 }
+                action.app?.let { if (isBlocked(it)) refuseBlocked(appName(it)) }
+                Aim(action)
+            }
+            is PhoneAction.OpenSettings -> Aim(action)
+            is PhoneAction.SetTimer -> {
+                if (action.seconds !in 1..DAY_SECONDS) refuse(Rule.INVALID, "A timer runs from 1 second to 24 hours.")
+                Aim(action)
+            }
+            is PhoneAction.SetAlarm -> {
+                if (action.hour !in 0..LAST_HOUR || action.minute !in 0..LAST_MINUTE) {
+                    refuse(Rule.INVALID, "That isn't a time of day.")
+                }
                 Aim(action)
             }
         }
@@ -263,6 +275,7 @@ class SafetyGate(
             is PhoneAction.TypeText, is PhoneAction.Global, is PhoneAction.OpenApp -> null
             is PhoneAction.Submit -> submitQuestion(aim.target)
             is PhoneAction.Scroll -> null
+            is PhoneAction.OpenSettings, is PhoneAction.SetTimer, is PhoneAction.SetAlarm -> null
             is PhoneAction.Swipe -> swipeQuestion(action, aim.target, now)
             is PhoneAction.OpenLink ->
                 if (Links.risk(action.uri) == Links.Risk.ASK) "Open the link ${action.uri.take(MAX_NAME)}?" else null
@@ -281,8 +294,9 @@ class SafetyGate(
             owner in consentApps -> "Tap “$name” on this system request?"
             // Tapping a field only moves the cursor there.
             target.editable -> null
+            SearchRow.isClearButton(target, now) -> null
             riskOf(target) != null -> "Tap “${name.ifEmpty { readableResource(target) }}”?"
-            isUnnamed(target) -> "Tap a button that has no name?"
+            isUnnamed(target) && !SearchRow.holds(target, now) -> "Tap a button that has no name?"
             target.labels.any(RiskWords::isConsent) && mentionsRisk(now, target.window) ->
                 "Tap “$name” on a screen that mentions “${riskyMention(now, target.window)}”?"
             // Risk words can't be recognized in this language, so every named button is a question.
@@ -357,6 +371,9 @@ class SafetyGate(
         const val ANSWER_WINDOW_MS = 18_000L
         const val MINUTE_MS = 60_000L
         const val MAX_NAME = 60
+        const val DAY_SECONDS = 24 * 60 * 60
+        const val LAST_HOUR = 23
+        const val LAST_MINUTE = 59
 
         /** Permission, install and uninstall dialogs. Every button on them is a decision for the user. */
         val consentApps =

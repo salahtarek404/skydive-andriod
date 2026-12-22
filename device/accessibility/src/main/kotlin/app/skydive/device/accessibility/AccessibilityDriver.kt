@@ -11,7 +11,6 @@ import android.accessibilityservice.GestureDescription
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.Path
-import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
 import android.view.accessibility.AccessibilityNodeInfo
@@ -99,7 +98,12 @@ internal class AccessibilityDriver(
                     "Android refused that key.",
                 )
             is PhoneAction.OpenApp -> openApp(action.packageName)
-            is PhoneAction.OpenLink -> openLink(action.uri)
+            is PhoneAction.OpenLink -> start(PhoneIntents.link(action))
+            is PhoneAction.OpenSettings -> start(PhoneIntents.settings(action.page))
+            is PhoneAction.SetTimer ->
+                startThenShow(PhoneIntents.timer(action.seconds), PhoneIntents.timers())
+            is PhoneAction.SetAlarm ->
+                startThenShow(PhoneIntents.alarm(action.hour, action.minute), PhoneIntents.alarms())
         }
     }
 
@@ -223,25 +227,30 @@ internal class AccessibilityDriver(
 
     private fun openApp(packageName: String): String? {
         val intent = service.packageManager.getLaunchIntentForPackage(packageName) ?: return "That app isn't installed."
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        return start(intent)
-    }
-
-    private fun openLink(uri: String): String? {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uri.trim()))
-        intent.addCategory(Intent.CATEGORY_BROWSABLE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        intent.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
         return start(intent)
     }
 
     private fun start(intent: Intent): String? =
         try {
-            service.startActivity(intent)
+            service.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             null
         } catch (_: ActivityNotFoundException) {
             "No app can open that."
         } catch (_: SecurityException) {
             "Android didn't allow opening that."
         }
+
+    /** The clock can work without showing anything, so its list is opened too. That part may fail. */
+    private suspend fun startThenShow(
+        work: Intent,
+        list: Intent,
+    ): String? {
+        start(work)?.let { return it }
+        delay(CLOCK_MS)
+        start(list)
+        return null
+    }
 
     private suspend fun gesture(
         points: List<Point>,
@@ -274,6 +283,7 @@ internal class AccessibilityDriver(
         const val TAP_MS = 60L
         const val HOLD_MS = 700L
         const val POLL_MS = 50L
+        const val CLOCK_MS = 800L
         const val TYPE_CHECKS = 30
     }
 }

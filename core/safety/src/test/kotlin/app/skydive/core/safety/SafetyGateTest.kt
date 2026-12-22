@@ -7,6 +7,7 @@ import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Point
 import app.skydive.core.model.Reading
 import app.skydive.core.model.ScreenSnapshot
+import app.skydive.core.model.SettingsPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -264,6 +265,48 @@ class SafetyGateTest {
         val pay = list.labelled("Slide to pay").bounds.center
         assertAsks(review(PhoneAction.Swipe(Point(200, pay.y), Point(800, pay.y)), list))
         assertAllowed(review(PhoneAction.Swipe(Point(500, row.y), Point(500, row.y + 40)), list))
+    }
+
+    @Test
+    fun `emptying a search box needs no yes, but the same button elsewhere does`() {
+        val end = Bounds(820, 150, 900, 240)
+        for (name in listOf("Clear", "Clear search", "Close", "Borrar", "")) {
+            val search =
+                screen {
+                    field("Search here")
+                    button(description = name, bounds = end)
+                }
+            assertAllowed(review(PhoneAction.Tap(search.nodes[1].id), search))
+        }
+        for (name in listOf("Send", "Delete", "Clear history", "Clear all")) {
+            val search =
+                screen {
+                    field("Search here")
+                    button(description = name, bounds = end)
+                }
+            val asks = review(PhoneAction.Tap(search.nodes[1].id), search) is Verdict.NeedsConfirmation
+            assertEquals(name, name != "Clear history", asks)
+        }
+        val chat =
+            screen {
+                field("Message")
+                button(bounds = end)
+            }
+        assertAsks(review(PhoneAction.Tap(chat.nodes[1].id), chat))
+    }
+
+    @Test
+    fun `shortcuts still pass the gate`() {
+        val home = screen { button("Apps") }
+        val fine =
+            listOf(PhoneAction.SetTimer(300), PhoneAction.SetAlarm(7, 30), PhoneAction.OpenSettings(SettingsPage.WIFI))
+        for (action in fine) assertAllowed(review(action, home))
+        val wrong = listOf(PhoneAction.SetTimer(0), PhoneAction.SetTimer(90_000), PhoneAction.SetAlarm(24, 0))
+        for (action in wrong) assertRefused(Rule.INVALID, review(action, home))
+        val vault = PhoneAction.OpenLink("https://example.com", "com.x8bit.bitwarden")
+        assertRefused(Rule.BLOCKED_APP, review(vault, home))
+        val bank = screen(packageName = "com.chase.sig.android") { button("Next") }
+        for (action in fine) assertRefused(Rule.BLOCKED_APP, review(action, bank))
     }
 
     @Test

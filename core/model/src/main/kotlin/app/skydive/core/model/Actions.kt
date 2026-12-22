@@ -8,6 +8,23 @@ enum class ScrollDirection { UP, DOWN, LEFT, RIGHT }
 @Serializable
 enum class GlobalKey { BACK, HOME, RECENTS, NOTIFICATIONS, QUICK_SETTINGS }
 
+/** Settings pages that can be opened directly. Pages that weaken the phone's protection aren't here. */
+@Serializable
+enum class SettingsPage {
+    MAIN,
+    WIFI,
+    BLUETOOTH,
+    DISPLAY,
+    SOUND,
+    STORAGE,
+    BATTERY,
+    APPS,
+    LOCATION,
+    DATE,
+    LANGUAGE,
+    ABOUT,
+}
+
 /** Everything the agent can ask the phone to do. There is no other way to act on the screen. */
 @Serializable
 sealed interface PhoneAction {
@@ -68,8 +85,28 @@ sealed interface PhoneAction {
         val packageName: String,
     ) : PhoneAction
 
+    /** Opens [uri] in the app called [app], or in the phone's usual one when it is null. */
     @Serializable
     data class OpenLink(
         val uri: String,
+        val app: String? = null,
+    ) : PhoneAction
+
+    @Serializable
+    data class OpenSettings(
+        val page: SettingsPage,
+    ) : PhoneAction
+
+    /** Starts a countdown in the phone's clock app. */
+    @Serializable
+    data class SetTimer(
+        val seconds: Int,
+    ) : PhoneAction
+
+    /** Sets an alarm for the next time it is [hour]:[minute], on the 24-hour clock. */
+    @Serializable
+    data class SetAlarm(
+        val hour: Int,
+        val minute: Int,
     ) : PhoneAction
 }

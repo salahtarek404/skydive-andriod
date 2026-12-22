@@ -22,7 +22,10 @@ internal object Progress {
             is PhoneAction.TapPoint -> "Tapping"
             is PhoneAction.Global -> if (action.key == GlobalKey.BACK) "Going back" else "Moving around"
             is PhoneAction.OpenApp -> "Opening an app"
-            is PhoneAction.OpenLink -> "Opening a link"
+            is PhoneAction.OpenLink -> "Opening the results"
+            is PhoneAction.OpenSettings -> "Opening settings"
+            is PhoneAction.SetTimer -> "Setting a timer"
+            is PhoneAction.SetAlarm -> "Setting an alarm"
         }
 
     private fun name(
