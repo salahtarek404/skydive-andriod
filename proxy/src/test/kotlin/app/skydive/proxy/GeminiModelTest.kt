@@ -182,6 +182,22 @@ class GeminiModelTest {
     }
 
     @Test
+    fun `asks the last model again when a request hangs`() {
+        val gemini =
+            GeminiModel(
+                "test-key",
+                listOf("only"),
+                "http://127.0.0.1:${api.address.port}",
+                lastPatience = Duration.ofMillis(300),
+            )
+        answers.add(SILENT to "")
+        answer("""{"functionCall":{"name":"wait","args":{}}}""")
+        val reply = runBlocking { gemini.start("Open Maps").step(Observation(emptyList(), "Home")) }.reply
+        assertEquals("wait", reply.calls.single().name)
+        assertEquals(2, paths.size)
+    }
+
+    @Test
     fun `asks for a tool after an answer in words, without starting over`() {
         answer("""{"text":"I will look."}""")
         answer("""{"functionCall":{"name":"wait","args":{}}}""")

@@ -49,6 +49,8 @@ class GeminiModel(
     private val patience: Duration = Duration.ofSeconds(7),
     /** How long a model may think before the next one is asked as well. */
     private val headStart: Duration = Duration.ofMillis(3500),
+    /** The longest the last model gets for one request. A request that hangs is better asked again. */
+    private val lastPatience: Duration = Duration.ofSeconds(12),
 ) : Model {
     private val client =
         HttpClient
@@ -275,12 +277,13 @@ class GeminiModel(
         deadline: Long,
     ): Outcome {
         val started = now()
-        // The last model gets all the time that is left.
+        // The last model gets longer, because there is none after it.
+        val last = model == models.last()
         val left = Duration.ofMillis(maxOf(deadline - started, 1))
         val request =
             HttpRequest
                 .newBuilder(URI("$server/v1beta/models/$model:generateContent"))
-                .timeout(if (model == models.last()) left else minOf(left, patience))
+                .timeout(minOf(left, if (last) lastPatience else patience))
                 .header("Content-Type", "application/json")
                 .header("x-goog-api-key", key)
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
@@ -297,7 +300,8 @@ class GeminiModel(
         } catch (error: HttpConnectTimeoutException) {
             return Outcome.Failed("The server can't reach the AI.", tryOther = false, cause = error)
         } catch (error: HttpTimeoutException) {
-            return Outcome.Failed("Gemini took too long to answer. Please try again.", tryOther = true, cause = error)
+            val slow = "Gemini took too long to answer. Please try again."
+            return Outcome.Failed(slow, tryOther = true, pause = if (last) 0 else null, cause = error)
         } catch (error: IOException) {
             return Outcome.Failed("The server can't reach the AI.", tryOther = false, cause = error)
         } finally {
@@ -342,8 +346,8 @@ class GeminiModel(
         private const val NO_MODEL = 404
         private const val OVERLOADED_PAUSE_MS = 3_000L
 
-        /** The phone waits 90 seconds for a step, so everything has to fit well inside that. */
-        private const val STEP_MS = 80_000L
+        /** Nobody waits longer than this for one step. The phone itself gives up after 90 seconds. */
+        private const val STEP_MS = 40_000L
         private const val REST_MS = 5 * 60 * 1000L
         private const val SHORTEST_MS = 5_000L
         private val CONNECT: Duration = Duration.ofSeconds(10)
