@@ -94,18 +94,22 @@ class Session(
         text: String?,
         backend: AgentBackend,
         apps: List<InstalledApp>,
-    ) = start(connection, returnAfter = false) {
-        mutable.update { it.copy(taskLog = emptyList()) }
-        // Android only allows listening over other apps when it starts while Skydive is in front.
+        /** Start from the home screen. Otherwise the task starts in whatever app is in front. */
+        fromHome: Boolean = true,
+    ) {
+        if (job?.isActive == true) return
+        // Android only allows listening over other apps when it starts while Skydive is in front, so this
+        // happens now, before the screen that asked for it closes.
         microphone.open()
-        try {
+        start(connection, returnAfter = false) {
+            mutable.update { it.copy(taskLog = emptyList()) }
             val show: suspend (String, PillMode) -> Unit = { words, mode -> connection.pill.show(words, ::stop, mode) }
             val task = text ?: VoiceUser(voice, show, ::log).task() ?: return@start
             log("“$task”")
             val times = TaskTimes()
             val user = VoiceUser(times.around(voice), show, ::log, connection.box::ask)
             connection.pill.show("Working on it", ::stop)
-            leaveSkydive(connection)
+            if (fromHome) leaveSkydive(connection)
             val clock = ClockRequest.parse(task)
             val outcome =
                 if (clock != null) {
@@ -117,9 +121,8 @@ class Session(
             user.say(outcome.message)
             log(times.summary())
             delay(LAST_WORDS_MS)
-        } finally {
-            microphone.close()
         }
+        job?.invokeOnCompletion { microphone.close() }
     }
 
     private fun log(line: String) = mutable.update { it.copy(taskLog = it.taskLog + line) }

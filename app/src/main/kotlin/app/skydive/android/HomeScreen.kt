@@ -58,6 +58,7 @@ fun HomeScreen(
             Text(stringResource(R.string.intro))
             SetupSection(connected, actions)
             TaskSection(connected, state, link, actions)
+            StartSection(actions)
             ContactsSection(link.contacts, actions)
             BlockSection(link.blocked, apps, actions)
             TestSection(connected, state, candidates, actions)

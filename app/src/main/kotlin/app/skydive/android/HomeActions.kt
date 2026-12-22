@@ -14,6 +14,7 @@ class HomeActions(
     val runTask: (String?) -> Unit,
     val allowOnlineSpeech: (Boolean) -> Unit,
     val allowContacts: () -> Unit,
+    val openAssistantSettings: () -> Unit,
     val blockApp: (String) -> Unit,
     val unblockApp: (String) -> Unit,
 )

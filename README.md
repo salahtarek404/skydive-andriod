@@ -15,6 +15,9 @@ the gate can create one, so no other code can skip these rules:
 - Send, Pay, Delete and similar actions need a spoken yes or a tap on Yes. Anything else, silence included, is a no.
   A no ends the task, so the AI can't ask again.
 - One request sends a message at most once to each person.
+
+Phase 3 has started: you can speak a task from a Quick Settings tile, or with the power button after choosing Skydive
+as your assistant app.
   While the question is open, the AI can't act, so it can't press the button itself.
 - Actions chosen from an old screen are dropped.
 

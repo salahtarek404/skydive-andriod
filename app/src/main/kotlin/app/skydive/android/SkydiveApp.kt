@@ -7,6 +7,9 @@ import app.skydive.device.voice.PhoneVoice
 
 /** Holds the session, so a running test survives the screen being closed or rotated. */
 class SkydiveApp : Application() {
+    /** True while Skydive's own screen is showing. */
+    var mainShown = false
+
     val settings by lazy { Settings(this) }
     val session by lazy {
         Session(

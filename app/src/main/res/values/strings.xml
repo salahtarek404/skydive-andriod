@@ -28,6 +28,12 @@
     <string name="task_online_detail">Off: your voice stays on this phone. On: if the phone can’t recognise speech by itself, its speech service may send your voice to its maker.</string>
     <string name="task_note">Skydive asks before it sends, pays or deletes. Say yes or tap Yes to go ahead. A no, or no answer, ends the task.</string>
 
+    <string name="start_title">Start from anywhere</string>
+    <string name="start_tile">Quick Settings: swipe down twice, tap the pencil or “+”, and drag Skydive into your tiles. Tap it to speak a task, and tap it again to stop.</string>
+    <string name="start_assistant">Power button: choose Skydive as your digital assistant app, then set press and hold of the side button to open the assistant. It replaces your current assistant until you change it back.</string>
+    <string name="start_open">Choose assistant app</string>
+    <string name="assist_setup">Finish setting up Skydive first.</string>
+
     <string name="contacts_title">WhatsApp contacts</string>
     <string name="contacts_off">Let Skydive look in your contacts, and it can open the right WhatsApp chat in one step. The list stays on this phone. The AI only sees a name that fits the one you said, or a few when it isn’t sure.</string>
     <string name="contacts_on">Skydive can open a WhatsApp chat by name. You can turn this off under Permissions in App info.</string>

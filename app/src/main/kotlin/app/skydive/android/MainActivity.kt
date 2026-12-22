@@ -77,6 +77,9 @@ class MainActivity : ComponentActivity() {
                             },
                             allowOnlineSpeech = settings::allowOnlineSpeech,
                             allowContacts = { askForContacts.launch(Manifest.permission.READ_CONTACTS) },
+                            openAssistantSettings = {
+                                startActivity(Intent(SystemSettings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS))
+                            },
                             blockApp = settings::block,
                             unblockApp = settings::unblock,
                         ),
@@ -102,6 +105,16 @@ class MainActivity : ComponentActivity() {
             waitingTask = task
             askForMicrophone.launch(Manifest.permission.RECORD_AUDIO)
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        (application as SkydiveApp).mainShown = true
+    }
+
+    override fun onStop() {
+        (application as SkydiveApp).mainShown = false
+        super.onStop()
     }
 
     override fun onResume() {
