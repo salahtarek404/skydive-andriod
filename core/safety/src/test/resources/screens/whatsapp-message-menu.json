@@ -1,0 +1,190 @@
+{
+ "screen": {
+  "id": 18,
+  "packageName": "com.whatsapp",
+  "windows": [
+   {
+    "packageName": "com.android.systemui",
+    "bounds": {
+     "left": 0,
+     "top": 2205,
+     "right": 1080,
+     "bottom": 2340
+    }
+   },
+   {
+    "packageName": "com.whatsapp",
+    "bounds": {
+     "left": 518,
+     "top": 227,
+     "right": 1069,
+     "bottom": 968
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": {
+     "screen": 18,
+     "index": 0
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 846,
+     "top": 2205,
+     "right": 997,
+     "bottom": 2340
+    },
+    "description": "Back",
+    "resourceName": "back",
+    "childText": "",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 18,
+     "index": 1
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 83,
+     "top": 2205,
+     "right": 234,
+     "bottom": 2340
+    },
+    "description": "…",
+    "resourceName": "remote_view",
+    "childText": "",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 18,
+     "index": 2
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 351,
+     "top": 2205,
+     "right": 729,
+     "bottom": 2340
+    },
+    "description": "Home",
+    "resourceName": "home_handle",
+    "childText": "",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 18,
+     "index": 3
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 518,
+     "top": 260,
+     "right": 1069,
+     "bottom": 395
+    },
+    "description": "",
+    "resourceName": "",
+    "childText": "Verify security code",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 18,
+     "index": 4
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 518,
+     "top": 395,
+     "right": 1069,
+     "bottom": 530
+    },
+    "description": "",
+    "resourceName": "message_selection_action_info",
+    "childText": "Info",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 18,
+     "index": 5
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 518,
+     "top": 530,
+     "right": 1069,
+     "bottom": 665
+    },
+    "description": "",
+    "resourceName": "message_selection_action_copy",
+    "childText": "Copy",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 18,
+     "index": 6
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 518,
+     "top": 665,
+     "right": 1069,
+     "bottom": 800
+    },
+    "description": "",
+    "resourceName": "message_selection_action_pin_in_chat",
+    "childText": "Pin",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 18,
+     "index": 7
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 518,
+     "top": 800,
+     "right": 1069,
+     "bottom": 935
+    },
+    "description": "",
+    "resourceName": "message_selection_action_translate",
+    "childText": "Translate",
+    "clickable": true
+   }
+  ],
+  "tapArea": {
+   "left": 0,
+   "top": 80,
+   "right": 1080,
+   "bottom": 2298
+  },
+  "swipeArea": {
+   "left": 84,
+   "top": 114,
+   "right": 996,
+   "bottom": 2250
+  }
+ },
+ "asks": [],
+ "free": [
+  4,
+  5,
+  7
+ ]
+}
