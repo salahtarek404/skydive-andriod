@@ -18,6 +18,7 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetSocketAddress
+import java.time.Duration
 
 /** Checks what is sent to Gemini and how answers are read, against a stand-in for the API. */
 class GeminiModelTest {
@@ -29,17 +30,19 @@ class GeminiModelTest {
             createContext("/") { exchange ->
                 key = exchange.requestHeaders.getFirst("x-goog-api-key")
                 requests += Json.parseToJsonElement(exchange.requestBody.readBytes().decodeToString()).jsonObject
+                paths += exchange.requestURI.path.substringAfterLast('/')
                 val (status, body) = answers.removeFirst()
+                if (status == SILENT) return@createContext
                 exchange.sendResponseHeaders(status, body.encodeToByteArray().size.toLong())
                 exchange.responseBody.use { it.write(body.encodeToByteArray()) }
             }
             start()
         }
-    private val conversation =
-        GeminiModel(
-            "test-key",
-            server = "http://127.0.0.1:${api.address.port}",
-        ).start("Open Maps")
+    private val paths = mutableListOf<String>()
+    private val conversation = model("smart").start("Open Maps")
+
+    private fun model(vararg models: String) =
+        GeminiModel("test-key", models.toList(), "http://127.0.0.1:${api.address.port}", Duration.ofMillis(300))
 
     @After
     fun stop() = api.stop(0)
@@ -131,6 +134,40 @@ class GeminiModelTest {
     }
 
     @Test
+    fun `another model takes over the task when the first is slow or used up`() {
+        val signed = """{"functionCall":{"id":"g1","name":"wait","args":{}},"thoughtSignature":"c2ln"}"""
+        for (trouble in listOf(SILENT to "", 503 to "{}", 429 to "{}")) {
+            paths.clear()
+            requests.clear()
+            val gemini = model("smart", "quick")
+            val conversation = gemini.start("Open Maps")
+            answer(signed)
+            answers.add(trouble)
+            repeat(2) { answer(signed) }
+            repeat(3) { step ->
+                val results = if (step == 0) emptyList() else listOf(ToolResult("g1", "Waited."))
+                runBlocking { conversation.step(Observation(results, "Home")) }
+            }
+            assertEquals(listOf("smart", "smart", "quick", "quick").map { "$it:generateContent" }, paths)
+            answer(signed)
+            runBlocking { gemini.start("Next task").step(Observation(emptyList(), "Home")) }
+            assertEquals("quick:generateContent", paths.last())
+            val replaced = requests[2].at("contents", 1, "parts", 0, "thoughtSignature").jsonPrimitive.content
+            assertEquals("skip_thought_signature_validator", replaced)
+            assertEquals("c2ln", requests[3].at("contents", 3, "parts", 0, "thoughtSignature").jsonPrimitive.content)
+        }
+    }
+
+    @Test
+    fun `checks every model at the start`() {
+        answer("""{"text":"OK"}""")
+        answers.add(400 to """{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}""")
+        val lines = runBlocking { model("smart", "quick").check() }
+        assertTrue(lines[0], lines[0].startsWith("smart works."))
+        assertTrue(lines[1], "key isn't valid" in lines[1])
+    }
+
+    @Test
     fun `explains account problems without details`() {
         val problems =
             listOf(
@@ -153,5 +190,10 @@ class GeminiModelTest {
             answer("""{"functionCall":{"name":"wait","args":{}}}""", finish)
             assertThrows(ModelException::class.java) { step("Home") }
         }
+    }
+
+    private companion object {
+        /** The stand-in never answers. */
+        const val SILENT = 0
     }
 }

@@ -7,6 +7,7 @@ import io.ktor.server.engine.connector
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.engine.sslConnector
 import io.ktor.server.netty.Netty
+import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.io.PrintStream
 
@@ -53,7 +54,10 @@ private fun model(env: Map<String, String>): Model {
     }
     println("Using Gemini. On its free tier, Google may use what you send to improve its products, and people may")
     println("read it. That includes the words on your phone's screen, so don't use it with private apps.")
-    return GeminiModel(gemini.trim(), env["SKYDIVE_MODEL"] ?: GeminiModel.DEFAULT_MODEL)
+    val model = GeminiModel(gemini.trim(), env["SKYDIVE_MODEL"]?.let(::listOf) ?: GeminiModel.DEFAULT_MODELS)
+    println("Checking the key...")
+    runBlocking { model.check() }.forEach(::println)
+    return model
 }
 
 private fun show(

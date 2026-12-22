@@ -24,21 +24,34 @@ import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import org.slf4j.LoggerFactory
 import java.io.IOException
 import java.net.URI
 import java.net.http.HttpClient
+import java.net.http.HttpConnectTimeoutException
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
+import java.net.http.HttpTimeoutException
 import java.time.Duration
+import java.util.concurrent.ConcurrentHashMap
 
 /** Gemini through Google's official REST API. Runs none of the tools: the phone does, behind its gate. */
 class GeminiModel(
     private val key: String,
-    model: String = DEFAULT_MODEL,
-    server: String = "https://generativelanguage.googleapis.com",
+    /** The first is used until it is too slow, too busy or used up. Then the next takes over the task. */
+    private val models: List<String> = DEFAULT_MODELS,
+    private val server: String = "https://generativelanguage.googleapis.com",
+    private val patience: Duration = Duration.ofSeconds(12),
 ) : Model {
-    private val address = URI("$server/v1beta/models/$model:generateContent")
-    private val client = HttpClient.newBuilder().connectTimeout(CONNECT).build()
+    private val client =
+        HttpClient
+            .newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .connectTimeout(CONNECT)
+            .build()
+
+    /** Models that just failed, so that the next tasks don't wait for them too. */
+    private val restUntil = ConcurrentHashMap<String, Long>()
 
     override fun start(task: String): Conversation = GeminiConversation(task)
 
@@ -46,7 +59,19 @@ class GeminiModel(
     private class Turn(
         val results: List<ToolResult>,
         val answer: JsonObject,
-    )
+        val model: String,
+    ) {
+        /** Only the model that signed an answer can check it. Google defines this value for other models. */
+        fun answerFor(model: String): JsonObject {
+            if (model == this.model) return answer
+            val parts =
+                answer.list("parts").map { part ->
+                    val fields = part as? JsonObject
+                    if (fields == null || SIGNATURE !in fields) part else JsonObject(fields + (SIGNATURE to UNSIGNED))
+                }
+            return JsonObject(answer + ("parts" to JsonArray(parts)))
+        }
+    }
 
     private class Asked(
         val name: String,
@@ -58,11 +83,13 @@ class GeminiModel(
     ) : Conversation {
         private val history = mutableListOf<Turn>()
         private val asked = mutableMapOf<String, Asked>()
+        private var current = models.indices.firstOrNull { now() >= (restUntil[models[it]] ?: 0) } ?: models.lastIndex
 
         override suspend fun step(observation: Observation): Answer {
             var tokens = 0L
+            val deadline = now() + STEP_MS
             repeat(TRIES) {
-                val response = send(body(observation))
+                val response = ask(observation, deadline)
                 tokens += cost(response.obj("usageMetadata"))
                 val candidate = response.list("candidates").firstOrNull() as? JsonObject
                 stopProblem(response, candidate)?.let { throw ModelException(it) }
@@ -72,32 +99,58 @@ class GeminiModel(
                 if (candidate.text("finishReason") != "STOP" || (reply.calls.isEmpty() && reply.message.isEmpty())) {
                     return@repeat
                 }
-                history += Turn(observation.results, checkNotNull(content))
+                history += Turn(observation.results, checkNotNull(content), models[current])
                 return Answer(reply, tokens)
             }
             throw ModelException("The AI's answer didn't make sense. Please try again.")
         }
 
-        /** Only the newest screen is sent. Older ones cost a lot and say nothing about the present. */
-        private fun body(observation: Observation) =
-            buildJsonObject {
-                putJsonObject(
-                    "systemInstruction",
-                ) { putJsonArray("parts") { addJsonObject { put("text", Prompt.core) } } }
-                putJsonArray("contents") {
-                    for (turn in history) {
-                        add(user(turn.results, null))
-                        add(turn.answer)
+        private suspend fun ask(
+            observation: Observation,
+            deadline: Long,
+        ): JsonObject {
+            while (true) {
+                val model = models[current]
+                val failure =
+                    when (val outcome = send(model, body(observation, model), deadline)) {
+                        is Outcome.Answered -> return outcome.json
+                        is Outcome.Failed -> outcome
                     }
-                    add(user(observation.results, observation.screen))
-                }
-                putJsonArray("tools") { addJsonObject { put("functionDeclarations", tools) } }
-                putJsonObject("toolConfig") { putJsonObject("functionCallingConfig") { put("mode", "VALIDATED") } }
-                putJsonObject("generationConfig") {
-                    put("maxOutputTokens", MAX_OUTPUT)
-                    putJsonObject("thinkingConfig") { put("thinkingLevel", "LOW") }
+                val left = deadline - now()
+                when {
+                    failure.tryOther && current < models.lastIndex && left > SHORTEST_MS -> {
+                        restUntil[model] = now() + REST_MS
+                        current++
+                        log.info("Switching to {} for this task.", models[current])
+                    }
+                    failure.pause != null && left - failure.pause > SHORTEST_MS -> delay(failure.pause)
+                    else -> throw ModelException(failure.message, failure.cause)
                 }
             }
+        }
+
+        /** Only the newest screen is sent. Older ones cost a lot and say nothing about the present. */
+        private fun body(
+            observation: Observation,
+            model: String,
+        ) = buildJsonObject {
+            putJsonObject(
+                "systemInstruction",
+            ) { putJsonArray("parts") { addJsonObject { put("text", Prompt.core) } } }
+            putJsonArray("contents") {
+                for (turn in history) {
+                    add(user(turn.results, null))
+                    add(turn.answerFor(model))
+                }
+                add(user(observation.results, observation.screen))
+            }
+            putJsonArray("tools") { addJsonObject { put("functionDeclarations", tools) } }
+            putJsonObject("toolConfig") { putJsonObject("functionCallingConfig") { put("mode", "VALIDATED") } }
+            putJsonObject("generationConfig") {
+                put("maxOutputTokens", MAX_OUTPUT)
+                putJsonObject("thinkingConfig") { put("thinkingLevel", "LOW") }
+            }
+        }
 
         private fun user(
             results: List<ToolResult>,
@@ -154,49 +207,99 @@ class GeminiModel(
         }
     }
 
-    private suspend fun send(body: JsonObject): JsonObject {
+    private sealed interface Outcome {
+        class Answered(
+            val json: JsonObject,
+        ) : Outcome
+
+        /** [pause] is how long to wait before asking again, or null if that won't help. */
+        class Failed(
+            val message: String,
+            val tryOther: Boolean,
+            val pause: Long? = null,
+            val cause: Throwable? = null,
+        ) : Outcome
+    }
+
+    private suspend fun send(
+        model: String,
+        body: JsonObject,
+        deadline: Long,
+    ): Outcome {
+        val started = now()
+        // The last model gets all the time that is left.
+        val left = Duration.ofMillis(maxOf(deadline - started, 1))
         val request =
             HttpRequest
-                .newBuilder(address)
-                .timeout(ANSWER)
+                .newBuilder(URI("$server/v1beta/models/$model:generateContent"))
+                .timeout(if (model == models.last()) left else minOf(left, patience))
                 .header("Content-Type", "application/json")
                 .header("x-goog-api-key", key)
                 .POST(HttpRequest.BodyPublishers.ofString(body.toString()))
                 .build()
-        var waited = 0L
-        while (true) {
-            val response =
-                try {
-                    client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).await()
-                } catch (error: IOException) {
-                    throw ModelException("The server can't reach the AI.", error)
-                }
+        var result = "no answer"
+        try {
+            val response = client.sendAsync(request, HttpResponse.BodyHandlers.ofString()).await()
             val json = parse(response.body())
-            if (response.statusCode() == OK) return json
-            val pause = pause(response.statusCode(), json)
-            if (pause == null ||
-                waited + pause > MAX_WAIT_MS
-            ) {
-                throw ModelException(explain(response.statusCode(), json))
-            }
-            waited += pause
-            delay(pause)
+            val status = response.statusCode()
+            result = "$status"
+            if (status == OK) return Outcome.Answered(json)
+            val busy = status == BUSY || status == OVERLOADED || status == TIMED_OUT
+            return Outcome.Failed(explain(status, json), busy || status == NO_MODEL, pause(status, json))
+        } catch (error: HttpConnectTimeoutException) {
+            return Outcome.Failed("The server can't reach the AI.", tryOther = false, cause = error)
+        } catch (error: HttpTimeoutException) {
+            return Outcome.Failed("Gemini took too long to answer. Please try again.", tryOther = true, cause = error)
+        } catch (error: IOException) {
+            return Outcome.Failed("The server can't reach the AI.", tryOther = false, cause = error)
+        } finally {
+            log.info("{}: {} after {} ms", model, result, now() - started)
         }
     }
 
+    /** Asks each model for one word, so a bad key or a slow model shows up before a task starts. */
+    suspend fun check(): List<String> =
+        models.map { model ->
+            val body =
+                buildJsonObject {
+                    putJsonArray("contents") {
+                        addJsonObject {
+                            put("role", "user")
+                            putJsonArray("parts") { addJsonObject { put("text", "Reply with OK.") } }
+                        }
+                    }
+                }
+            val started = now()
+            when (val outcome = send(model, body, started + patience.toMillis())) {
+                is Outcome.Answered -> "$model works. It answered in ${now() - started} ms."
+                is Outcome.Failed -> {
+                    restUntil[model] = now() + REST_MS
+                    "$model doesn't work right now: ${outcome.message}"
+                }
+            }
+        }
+
     internal companion object {
-        const val DEFAULT_MODEL = "gemini-3.8-flash"
+        val DEFAULT_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite")
+        private const val SIGNATURE = "thoughtSignature"
+        private val UNSIGNED = JsonPrimitive("skip_thought_signature_validator")
+        private val log = LoggerFactory.getLogger("skydive")
         private const val MAX_OUTPUT = 8_000
         private const val TRIES = 2
         private const val OK = 200
         private const val BUSY = 429
         private const val OVERLOADED = 503
+        private const val TIMED_OUT = 504
+        private const val NO_MODEL = 404
         private const val OVERLOADED_PAUSE_MS = 3_000L
 
-        /** The phone waits 90 seconds for a step, so the pauses have to fit well inside that. */
-        private const val MAX_WAIT_MS = 40_000L
+        /** The phone waits 90 seconds for a step, so everything has to fit well inside that. */
+        private const val STEP_MS = 80_000L
+        private const val REST_MS = 5 * 60 * 1000L
+        private const val SHORTEST_MS = 5_000L
         private val CONNECT: Duration = Duration.ofSeconds(10)
-        private val ANSWER: Duration = Duration.ofSeconds(40)
+
+        private fun now() = System.nanoTime() / 1_000_000
 
         private val tools =
             buildJsonArray {
@@ -254,7 +357,7 @@ class GeminiModel(
             error: JsonObject,
         ): Long? =
             when {
-                status == OVERLOADED -> OVERLOADED_PAUSE_MS
+                status == OVERLOADED || status == TIMED_OUT -> OVERLOADED_PAUSE_MS
                 status != BUSY || daily(error) -> null
                 else ->
                     details(error)
@@ -276,7 +379,7 @@ class GeminiModel(
                 status == 400 && error.obj("error").text("status") == "FAILED_PRECONDITION" ->
                     "Gemini's free tier isn't available for this account or country."
                 status == 403 -> "The server's Gemini API key isn't allowed to use this model."
-                status == 404 -> "The server's Gemini model doesn't exist."
+                status == NO_MODEL -> "The server's Gemini model doesn't exist."
                 status == BUSY &&
                     daily(
                         error,
