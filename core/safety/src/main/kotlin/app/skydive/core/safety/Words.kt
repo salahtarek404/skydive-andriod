@@ -20,6 +20,24 @@ internal object Words {
             .split(separators)
             .filter { it.isNotEmpty() }
 
+    /** "And", "to", "with", "the" and the like, which Arabic writes as part of the next word. */
+    private val arabicPrefixes =
+        listOf("و", "ف", "ب", "ك", "ل", "ال", "وال", "فال", "بال", "كال", "لل", "ولل", "وب", "ول", "ا")
+
+    /** "It", "them" and the like, which Arabic writes as part of the word before. */
+    private val arabicSuffixes = listOf("ه", "ها", "هم", "ك")
+    private const val SHORTEST_STEM = 3
+
+    /** [word] itself, and for Arabic what is left when such a part is taken off. */
+    fun forms(word: String): List<String> {
+        if (word.first() !in '\u0621'..'\u064A') return listOf(word)
+        val starts = listOf(word) + arabicPrefixes.filter(word::startsWith).map(word::removePrefix)
+        val stems =
+            starts + starts.flatMap { start -> arabicSuffixes.filter(start::endsWith).map(start::removeSuffix) }
+        // Taking a part off a very short word would leave nothing to recognise.
+        return stems.filter { it == word || it.length >= SHORTEST_STEM }.distinct()
+    }
+
     /** Words of a resource name such as `btnSendMessage` or `compose_send_button`. */
     fun ofResource(name: String): List<String> = of(name.substringAfterLast('/').replace(camelCase, "_"))
 }
@@ -32,11 +50,11 @@ internal class Phrases(
         phrases.map(Words::of).filter { it.isNotEmpty() }.groupBy { it.first() }
 
     fun findIn(words: List<String>): String? {
-        words.forEachIndexed { start, word ->
-            byFirstWord[word].orEmpty().forEach { phrase ->
-                if (words.size - start >= phrase.size && words.subList(start, start + phrase.size) == phrase) {
-                    return phrase.joinToString(" ")
-                }
+        val forms = words.map(Words::forms)
+        forms.forEachIndexed { start, first ->
+            first.flatMap { byFirstWord[it].orEmpty() }.forEach { phrase ->
+                val fits = words.size - start >= phrase.size && phrase.indices.all { phrase[it] in forms[start + it] }
+                if (fits) return phrase.joinToString(" ")
             }
         }
         return null

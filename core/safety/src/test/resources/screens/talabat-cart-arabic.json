@@ -1,0 +1,329 @@
+{
+ "screen": {
+  "id": 22,
+  "packageName": "com.talabat",
+  "windows": [
+   {
+    "packageName": "com.sec.android.app.launcher",
+    "bounds": {
+     "left": 1039,
+     "top": 1490,
+     "right": 1080,
+     "bottom": 1836
+    }
+   },
+   {
+    "packageName": "com.talabat",
+    "bounds": {
+     "left": 0,
+     "top": 0,
+     "right": 1080,
+     "bottom": 2340
+    }
+   }
+  ],
+  "nodes": [
+   {
+    "id": {
+     "screen": 22,
+     "index": 0
+    },
+    "role": "BUTTON",
+    "window": 0,
+    "bounds": {
+     "left": 1039,
+     "top": 1490,
+     "right": 1080,
+     "bottom": 1836
+    },
+    "description": "Edge panels",
+    "resourceName": "trigger_container",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 1
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 911,
+     "top": 91,
+     "right": 1046,
+     "bottom": 226
+    },
+    "description": "Back",
+    "resourceName": "arrow_back_icon_button",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 2
+    },
+    "role": "OTHER",
+    "window": 1,
+    "bounds": {
+     "left": 45,
+     "top": 102,
+     "right": 889,
+     "bottom": 215
+    },
+    "description": "…"
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 3
+    },
+    "role": "LIST",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 238,
+     "right": 1080,
+     "bottom": 1946
+    },
+    "scrollable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 4
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 238,
+     "right": 1080,
+     "bottom": 721
+    },
+    "parent": 3,
+    "description": "…",
+    "childText": "…",
+    "childResourceNames": [
+     "ds_ratio_image"
+    ],
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 5
+    },
+    "role": "OTHER",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 811,
+     "right": 1080,
+     "bottom": 1003
+    },
+    "parent": 3,
+    "description": "…"
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 6
+    },
+    "role": "LIST",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 1003,
+     "right": 1080,
+     "bottom": 1590
+    },
+    "parent": 3,
+    "scrollable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 7
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 758,
+     "top": 1003,
+     "right": 1058,
+     "bottom": 1590
+    },
+    "parent": 6,
+    "description": "…",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 8
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 435,
+     "top": 1003,
+     "right": 735,
+     "bottom": 1590
+    },
+    "parent": 6,
+    "description": "…",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 9
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 113,
+     "top": 1003,
+     "right": 413,
+     "bottom": 1590
+    },
+    "parent": 6,
+    "description": "…",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 10
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 1003,
+     "right": 90,
+     "bottom": 1590
+    },
+    "parent": 6,
+    "description": "…",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 11
+    },
+    "role": "OTHER",
+    "window": 1,
+    "bounds": {
+     "left": 625,
+     "top": 1692,
+     "right": 1035,
+     "bottom": 1770
+    },
+    "parent": 3,
+    "description": "…"
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 12
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 0,
+     "top": 1782,
+     "right": 1080,
+     "bottom": 1946
+    },
+    "parent": 3,
+    "description": "…",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 13
+    },
+    "role": "OTHER",
+    "window": 1,
+    "bounds": {
+     "left": 293,
+     "top": 1980,
+     "right": 1035,
+     "bottom": 2048
+    },
+    "description": "…"
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 14
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 563,
+     "top": 2149,
+     "right": 1035,
+     "bottom": 2295
+    },
+    "description": "أضف المزيد",
+    "clickable": true
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 15
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 45,
+     "top": 2149,
+     "right": 518,
+     "bottom": 2295
+    },
+    "description": "…",
+    "resourceName": "button.checkout"
+   },
+   {
+    "id": {
+     "screen": 22,
+     "index": 16
+    },
+    "role": "BUTTON",
+    "window": 1,
+    "bounds": {
+     "left": 45,
+     "top": 2149,
+     "right": 518,
+     "bottom": 2295
+    },
+    "parent": 15,
+    "description": "تابع للدفع",
+    "clickable": true
+   }
+  ],
+  "tapArea": {
+   "left": 0,
+   "top": 80,
+   "right": 1080,
+   "bottom": 2298
+  },
+  "swipeArea": {
+   "left": 84,
+   "top": 114,
+   "right": 996,
+   "bottom": 2250
+  }
+ },
+ "asks": [
+  16
+ ],
+ "free": [
+  1,
+  14
+ ]
+}
