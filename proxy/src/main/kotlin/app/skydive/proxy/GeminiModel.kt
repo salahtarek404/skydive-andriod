@@ -121,6 +121,7 @@ class GeminiModel(
             observation: Observation,
             deadline: Long,
         ): Pair<String, JsonObject> {
+            var wentBack = false
             while (true) {
                 val (model, outcome) = race(observation, deadline)
                 val failure =
@@ -139,6 +140,12 @@ class GeminiModel(
                         delay(failure.pause)
                         // Both are struggling, and the first may have recovered by now.
                         if (failure.tryOther) current = 0
+                    }
+                    // The first model may only have been resting, and can still work when this one is used up.
+                    failure.tryOther && current > 0 && !wentBack && left > SHORTEST_MS -> {
+                        restUntil[model] = now() + REST_MS
+                        current = 0
+                        wentBack = true
                     }
                     else -> throw ModelException(failure.message, failure.cause)
                 }

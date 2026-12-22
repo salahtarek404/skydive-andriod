@@ -216,6 +216,20 @@ class GeminiModelTest {
     }
 
     @Test
+    fun `goes back to a resting first model when the second is used up`() {
+        val gemini = model("smart", "quick")
+        val call = """{"functionCall":{"name":"wait","args":{}}}"""
+        answers.add(503 to "{}")
+        answer(call)
+        runBlocking { gemini.start("Open Maps").step(Observation(emptyList(), "Home")) }
+        answers.add(429 to """{"error":{"details":[{"violations":[{"quotaId":"RequestsPerDay"}]}]}}""")
+        answer(call)
+        val reply = runBlocking { gemini.start("Next").step(Observation(emptyList(), "Home")) }.reply
+        assertEquals("smart", reply.model)
+        assertEquals(listOf("smart", "quick", "quick", "smart"), paths.map { it.substringBefore(':') })
+    }
+
+    @Test
     fun `asks the last model again when a request hangs`() {
         val gemini =
             GeminiModel(
