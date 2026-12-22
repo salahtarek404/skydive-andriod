@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
                                 Toast.makeText(this, session.save(name.trim()), Toast.LENGTH_LONG).show()
                             },
                             deleteRoutine = routines::delete,
+                            recordScreen = { connection?.let(session::record) },
                         ),
                 )
             }

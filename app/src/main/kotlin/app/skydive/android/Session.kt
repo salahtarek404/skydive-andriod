@@ -14,6 +14,7 @@ import app.skydive.core.commands.LocalCommand
 import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
+import app.skydive.core.safety.ScreenRecording
 import app.skydive.device.accessibility.Connection
 import app.skydive.device.accessibility.PillMode
 import app.skydive.device.voice.Microphone
@@ -38,6 +39,8 @@ data class SessionState(
     val taskLog: List<String> = emptyList(),
     /** True when the last task can be saved as a routine. */
     val canSave: Boolean = false,
+    /** A screen recorded for the safety tests, waiting to be shared. */
+    val recording: String? = null,
 )
 
 /** Runs one job at a time in the service, so it carries on while other apps are in front. */
@@ -104,6 +107,24 @@ class Session(
             if (problem != null) break
         }
     }
+
+    /** Waits for the owner to open a screen, then records it without its personal words. */
+    fun record(connection: Connection) =
+        start(connection) {
+            leaveSkydive(connection)
+            mutable.update { it.copy(recording = null) }
+            repeat(RECORD_SECONDS) { second ->
+                connection.pill.show("Open a screen. Recording in ${RECORD_SECONDS - second}", ::stop)
+                delay(SECOND_MS)
+            }
+            val words =
+                when (val reading = connection.phone.look()) {
+                    is Reading.Screen -> ScreenRecording.of(reading.snapshot).encode()
+                    is Reading.Blocked -> "${reading.appName} is protected, so nothing was recorded."
+                    is Reading.Unavailable -> reading.reason
+                }
+            mutable.update { it.copy(recording = words) }
+        }
 
     /** Runs one task with the AI. With no [text], listens for the task first. */
     fun task(
@@ -216,6 +237,8 @@ class Session(
 
     private companion object {
         const val UNLOCK_FIRST = "Unlock your phone first, then ask again."
+        const val RECORD_SECONDS = 8
+        const val SECOND_MS = 1_000L
         const val LAST_WORDS_MS = 2_000L
         const val HOME_CHECKS = 10
         const val HOME_CHECK_MS = 200L

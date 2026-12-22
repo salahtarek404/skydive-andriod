@@ -1,0 +1,69 @@
+{
+  "screen": {
+    "id": 1,
+    "packageName": "com.example.mail",
+    "windows": [
+      {
+        "packageName": "com.example.mail",
+        "bounds": {
+          "left": 0,
+          "top": 0,
+          "right": 1000,
+          "bottom": 2000
+        }
+      }
+    ],
+    "nodes": [
+      {
+        "id": {
+          "screen": 1,
+          "index": 0
+        },
+        "role": "BUTTON",
+        "window": 0,
+        "bounds": {
+          "left": 100,
+          "top": 200,
+          "right": 900,
+          "bottom": 290
+        },
+        "text": "Send",
+        "clickable": true
+      },
+      {
+        "id": {
+          "screen": 1,
+          "index": 1
+        },
+        "role": "BUTTON",
+        "window": 0,
+        "bounds": {
+          "left": 100,
+          "top": 400,
+          "right": 900,
+          "bottom": 490
+        },
+        "text": "Inbox",
+        "clickable": true
+      }
+    ],
+    "tapArea": {
+      "left": 0,
+      "top": 0,
+      "right": 1000,
+      "bottom": 2000
+    },
+    "swipeArea": {
+      "left": 0,
+      "top": 0,
+      "right": 1000,
+      "bottom": 2000
+    }
+  },
+  "asks": [
+    0
+  ],
+  "free": [
+    1
+  ]
+}

@@ -19,4 +19,5 @@ class HomeActions(
     val unblockApp: (String) -> Unit,
     val saveRoutine: (String) -> Unit,
     val deleteRoutine: (String) -> Unit,
+    val recordScreen: () -> Unit,
 )

@@ -38,6 +38,10 @@
     <string name="routine_label">Name for the last task</string>
     <string name="routine_save">Save last task</string>
     <string name="routine_run">Run</string>
+    <string name="record_title">Screens for safety tests</string>
+    <string name="record_intro">Tap the button, then open a screen with a Send, Pay or Delete button. It is recorded after 8 seconds, without long text or numbers. Short button names stay, so read it before you share it. Nothing is tapped.</string>
+    <string name="record_start">Record a screen</string>
+    <string name="record_share">Share recording</string>
     <string name="assist_setup">Finish setting up Skydive first.</string>
 
     <string name="contacts_title">WhatsApp contacts</string>

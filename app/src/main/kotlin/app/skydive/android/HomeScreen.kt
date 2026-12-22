@@ -65,6 +65,7 @@ fun HomeScreen(
             ContactsSection(link.contacts, actions)
             BlockSection(link.blocked, apps, actions)
             TestSection(connected, state, candidates, actions)
+            RecordSection(connected, state, actions)
             CommandSection(connected, state, actions)
             AboutSection(licenses)
         }
