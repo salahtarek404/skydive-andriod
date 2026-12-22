@@ -26,6 +26,9 @@ class FakePhone(
     private val react: FakePhone.(PhoneAction, UiNode?) -> Unit = { _, _ -> },
 ) : PhoneDriver {
     val done = mutableListOf<PhoneAction>()
+
+    /** What the next actions report instead of working. Null lets one through. */
+    val problems = ArrayDeque<String?>()
     private var reads = 0L
 
     /** Lets a test change the screen just before a given read. */
@@ -55,6 +58,7 @@ class FakePhone(
 
     override suspend fun perform(approval: Approval): String? {
         val action = approval.action
+        problems.removeFirstOrNull()?.let { return it }
         done += action
         val target = approval.target
         if (action == PhoneAction.Global(GlobalKey.HOME)) show(HOME, button("Apps")) else react(action, target)

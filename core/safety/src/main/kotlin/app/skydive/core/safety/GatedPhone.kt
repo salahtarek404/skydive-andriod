@@ -10,11 +10,15 @@ import kotlinx.coroutines.sync.withLock
 interface PhoneDriver {
     suspend fun read(): Reading
 
-    /** Returns null on success, or what went wrong. */
+    /** Returns null on success, [STALE] if the approved element is no longer there, or what went wrong. */
     suspend fun perform(approval: Approval): String?
 
     /** Waits until the screen stops changing after an action. */
     suspend fun settle()
+
+    companion object {
+        const val STALE = "The element changed just now."
+    }
 }
 
 sealed interface StepResult {
@@ -96,7 +100,12 @@ class GatedPhone(
         when (verdict) {
             is Verdict.Refused -> StepResult.Refused(verdict.rule, verdict.reason)
             is Verdict.NeedsConfirmation -> StepResult.NeedsConfirmation(verdict.request)
-            is Verdict.Allowed -> driver.perform(verdict.approval)?.let(StepResult::Failed) ?: StepResult.Done
+            is Verdict.Allowed ->
+                when (val problem = driver.perform(verdict.approval)) {
+                    null -> StepResult.Done
+                    PhoneDriver.STALE -> StepResult.Refused(Rule.STALE_SCREEN, problem)
+                    else -> StepResult.Failed(problem)
+                }
         }
 
     private fun changed(

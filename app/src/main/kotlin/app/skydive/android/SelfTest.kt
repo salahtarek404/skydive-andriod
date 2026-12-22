@@ -52,9 +52,16 @@ class SelfTest(
     }
 
     private suspend fun open(app: InstalledApp) {
-        val step = phone.perform(PhoneAction.OpenApp(app.packageName), anyScreen()).steps.single()
-        step.problem()?.let { throw Problem(it) }
-        waitFor(app, "The app didn't open.") { it.nodes.isNotEmpty() }
+        repeat(TRIES) {
+            val step = phone.perform(PhoneAction.OpenApp(app.packageName), anyScreen()).steps.single()
+            if (step !is StepResult.Refused || step.rule != Rule.RATE_LIMIT) {
+                step.problem()?.let { throw Problem(it) }
+                waitFor(app, "The app didn't open.") { it.nodes.isNotEmpty() }
+                return
+            }
+            delay(RATE_PAUSE_MS)
+        }
+        throw Problem("Too many actions in one minute.")
     }
 
     /**
@@ -69,7 +76,7 @@ class SelfTest(
             val close = screen.closeButton()
             val step =
                 when {
-                    screen.packageName != app.packageName -> PhoneAction.OpenApp(app.packageName)
+                    !app.shows(screen) -> PhoneAction.OpenApp(app.packageName)
                     close != null -> PhoneAction.Tap(close.id)
                     else -> PhoneAction.Global(GlobalKey.BACK)
                 }
@@ -85,7 +92,7 @@ class SelfTest(
         repeat(SHORT_LOOKS) {
             val reading = phone.look()
             if (reading is Reading.Screen &&
-                reading.snapshot.packageName == app.packageName &&
+                app.shows(reading.snapshot) &&
                 ready(reading.snapshot)
             ) {
                 return true
@@ -118,12 +125,13 @@ class SelfTest(
         pick: (ScreenSnapshot) -> UiNode?,
         action: (NodeId) -> PhoneAction,
     ): UiNode {
-        repeat(STALE_TRIES) {
+        repeat(TRIES) {
             val screen = waitFor(app, failure) { pick(it) != null }
             val target = checkNotNull(pick(screen))
             val step = phone.perform(action(target.id), screen).steps.single()
-            if (step is StepResult.Refused && step.rule == Rule.STALE_SCREEN) {
-                delay(LOOK_EVERY_MS)
+            if (step is StepResult.Refused && step.rule in passing) {
+                // The gate allows a limited number of actions a minute, so a long test has to pause.
+                delay(if (step.rule == Rule.RATE_LIMIT) RATE_PAUSE_MS else LOOK_EVERY_MS)
             } else {
                 step.problem()?.let { throw Problem(it) }
                 return target
@@ -154,7 +162,7 @@ class SelfTest(
             if (reading is Reading.Blocked) throw Problem("${reading.appName} is a protected app.")
             if (reading is Reading.Screen) {
                 val screen = reading.snapshot
-                if (screen.packageName == app.packageName && ready(screen)) return screen
+                if (app.shows(screen) && ready(screen)) return screen
             }
             last = reading
             delay(LOOK_EVERY_MS)
@@ -171,7 +179,9 @@ class SelfTest(
     companion object {
         const val SAMPLE = "skydive test"
         private const val MAX_TAPS = 3
-        private const val STALE_TRIES = 5
+        private const val TRIES = 8
+        private const val RATE_PAUSE_MS = 10_000L
+        private val passing = setOf(Rule.STALE_SCREEN, Rule.RATE_LIMIT)
         private const val MAX_DETOURS = 5
         private const val SHORT_LOOKS = 8
         private val closeWords =
@@ -179,6 +189,13 @@ class SelfTest(
         private const val MAX_NAME = 40
         private const val LOOKS = 24
         private const val LOOK_EVERY_MS = 300L
+
+        /** Some apps open their search in a helper app, such as com.android.settings.intelligence. */
+        private fun InstalledApp.shows(screen: ScreenSnapshot) =
+            screen.packageName == packageName || screen.packageName.startsWith("$packageName.")
+
+        /** "Voice search" and "Search by image" open something else than a text field. */
+        private val otherSearch = Regex("\\b(voice|microphone|mic|image|photo|camera|lens)\\b", RegexOption.IGNORE_CASE)
 
         private fun ScreenSnapshot.usable(node: UiNode) =
             windows[node.window].packageName == packageName && node.enabled && node.bounds.center in tapArea
@@ -192,6 +209,7 @@ class SelfTest(
         internal fun ScreenSnapshot.searchButton(): UiNode? =
             nodes
                 .filter { !it.editable && usable(it) && clickTarget(it) != null && SearchWords.matches(it) }
+                .filterNot { node -> node.labels.any(otherSearch::containsMatchIn) }
                 // A visible name beats an id, because every chip in a search bar can carry "search" in its id.
                 // Then prefer a real button, and a short name over a long row that only mentions searching.
                 .minWithOrNull(
@@ -216,7 +234,7 @@ class SelfTest(
         ): String {
             if (reading is Reading.Unavailable) return "(${reading.reason})"
             val screen = (reading as? Reading.Screen)?.snapshot ?: return ""
-            if (screen.packageName != app.packageName) return "(${screen.packageName} is in front.)"
+            if (!app.shows(screen)) return "(${screen.packageName} is in front.)"
             val named = screen.nodes.filter(SearchWords::matches)
             val facts =
                 listOfNotNull(

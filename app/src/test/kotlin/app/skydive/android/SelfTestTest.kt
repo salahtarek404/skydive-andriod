@@ -2,6 +2,7 @@ package app.skydive.android
 
 import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
+import app.skydive.core.safety.PhoneDriver
 import app.skydive.core.safety.testing.APP
 import app.skydive.core.safety.testing.FakePhone
 import app.skydive.core.safety.testing.HOME
@@ -155,5 +156,35 @@ class SelfTestTest {
                 }
             assertFalse(SelfTest(phone.gated).check(notes).passed)
             assertFalse(phone.done.any { it is PhoneAction.Tap })
+        }
+
+    @Test
+    fun `skips voice search and accepts a search page in a helper app`() =
+        runTest {
+            val phone =
+                FakePhone { action, target ->
+                    when (action) {
+                        is PhoneAction.OpenApp -> show(APP, button("Voice search"), button("Search this whole app"))
+                        is PhoneAction.Tap ->
+                            if (target?.text ==
+                                "Search this whole app"
+                            ) {
+                                show("$APP.search", field("Search", focused = true))
+                            }
+                        is PhoneAction.TypeText -> show("$APP.search", field("Search", action.text, focused = true))
+                        else -> Unit
+                    }
+                }
+            val result = SelfTest(phone.gated).check(notes)
+            assertTrue(result.detail, result.passed)
+        }
+
+    @Test
+    fun `looks again when the element changes under the finger`() =
+        runTest {
+            val phone = searchable()
+            phone.problems += listOf(null, PhoneDriver.STALE)
+            val result = SelfTest(phone.gated).check(notes)
+            assertTrue(result.detail, result.passed)
         }
 }

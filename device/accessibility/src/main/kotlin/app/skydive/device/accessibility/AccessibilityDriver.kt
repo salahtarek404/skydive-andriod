@@ -51,7 +51,7 @@ internal class AccessibilityDriver(
             val screen = current
             when {
                 !approval.consume() -> "That approval was already used."
-                screen == null || screen.snapshot.id != approval.screen.id -> "The screen changed."
+                screen == null || screen.snapshot.id != approval.screen.id -> PhoneDriver.STALE
                 else -> {
                     fresh.acted(SystemClock.uptimeMillis())
                     act(approval, screen)
@@ -72,7 +72,7 @@ internal class AccessibilityDriver(
         return when (val action = approval.action) {
             is PhoneAction.OnNode -> {
                 val node = checkNotNull(target)
-                val info = live(node, screen) ?: return "The element changed just now."
+                val info = live(node, screen) ?: return PhoneDriver.STALE
                 when (action) {
                     is PhoneAction.Tap ->
                         press(
