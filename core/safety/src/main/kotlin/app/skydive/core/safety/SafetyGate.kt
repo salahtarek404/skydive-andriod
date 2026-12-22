@@ -271,7 +271,8 @@ class SafetyGate(
         now: ScreenSnapshot,
     ): String? =
         when (val action = aim.action) {
-            is PhoneAction.Tap, is PhoneAction.LongPress, is PhoneAction.TapPoint -> pressQuestion(aim.target, now)
+            is PhoneAction.Tap -> labelQuestion(aim.target, now)
+            is PhoneAction.LongPress, is PhoneAction.TapPoint -> pressQuestion(aim.target, now)
             is PhoneAction.TypeText, is PhoneAction.Global, is PhoneAction.OpenApp -> null
             is PhoneAction.Submit -> submitQuestion(aim.target)
             is PhoneAction.Scroll -> null
@@ -281,13 +282,33 @@ class SafetyGate(
                 if (Links.risk(action.uri) == Links.Risk.ASK) "Open the link ${action.uri.take(MAX_NAME)}?" else null
         }
 
-    private fun pressQuestion(
+    /**
+     * Some apps don't say that a labelled item can be tapped, so a finger touches it. What matters then is
+     * the button under that spot, or the words on the item when there is no button.
+     */
+    private fun labelQuestion(
         target: UiNode?,
         now: ScreenSnapshot,
     ): String? {
-        if (target == null || !(target.clickable || target.longClickable || target.editable)) {
-            return "Tap a spot that has no name?"
+        if (target == null || pressable(target)) return pressQuestion(target, now)
+        val spot = target.bounds.center
+        return when {
+            now.windowAt(spot) != target.window || isUnnamed(target) -> NO_NAME
+            else -> pressedAt(spot, now)?.let { pressQuestion(it, now) } ?: namedQuestion(target, now)
         }
+    }
+
+    private fun pressable(node: UiNode) = node.clickable || node.longClickable || node.editable
+
+    private fun pressQuestion(
+        target: UiNode?,
+        now: ScreenSnapshot,
+    ): String? = if (target == null || !pressable(target)) NO_NAME else namedQuestion(target, now)
+
+    private fun namedQuestion(
+        target: UiNode,
+        now: ScreenSnapshot,
+    ): String? {
         val name = target.label.take(MAX_NAME)
         val owner = now.windows[target.window].packageName
         return when {
@@ -371,6 +392,7 @@ class SafetyGate(
         const val ANSWER_WINDOW_MS = 18_000L
         const val MINUTE_MS = 60_000L
         const val MAX_NAME = 60
+        const val NO_NAME = "Tap a spot that has no name?"
         const val DAY_SECONDS = 24 * 60 * 60
         const val LAST_HOUR = 23
         const val LAST_MINUTE = 59

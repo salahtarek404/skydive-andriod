@@ -44,7 +44,7 @@ class VoiceUser(
 
     /** Only a clear spoken yes counts. Silence, noise or a missing microphone is a no. */
     override suspend fun confirm(request: ConfirmationRequest): Consent {
-        say("${request.question} Say yes or no.")
+        say("${request.question} Yes or no?")
         return when (val heard = listen()) {
             is Heard.Words -> Consent(SpokenAnswer.isYes(heard.text), heard.text).also { log("You: ${heard.text}") }
             is Heard.Nothing -> Consent(false).also { log("Not done. ${heard.reason}") }

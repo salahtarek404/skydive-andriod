@@ -296,6 +296,23 @@ class SafetyGateTest {
     }
 
     @Test
+    fun `a label that isn't marked as a button is judged by its words and by what lies under it`() {
+        val spot = Bounds(100, 550, 900, 640)
+        val page =
+            screen {
+                text("Cairo Airport")
+                text("Slide to pay")
+                text("")
+                text("Terminal 2", bounds = spot)
+                button("Send", bounds = spot)
+            }
+
+        fun review(index: Int) = review(PhoneAction.Tap(page.nodes[index].id), page)
+        assertAllowed(review(0))
+        for (index in 1..3) assertAsks(review(index))
+    }
+
+    @Test
     fun `shortcuts still pass the gate`() {
         val home = screen { button("Apps") }
         val fine =

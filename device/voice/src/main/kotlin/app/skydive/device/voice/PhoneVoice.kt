@@ -40,6 +40,7 @@ class PhoneVoice(
                 val id = UUID.randomUUID().toString()
                 speaker.setOnUtteranceProgressListener(Finished(id, waiting))
                 waiting.invokeOnCancellation { speaker.stop() }
+                speaker.setSpeechRate(RATE)
                 val started = speaker.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
                 if (started != TextToSpeech.SUCCESS && waiting.isActive) waiting.resume(Unit)
             }
@@ -149,6 +150,8 @@ class PhoneVoice(
     }
 
     private companion object {
+        /** A little faster than normal speech. */
+        const val RATE = 1.2f
         const val START_MS = 3_000L
         const val MS_PER_LETTER = 120L
 
