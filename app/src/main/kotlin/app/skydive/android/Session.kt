@@ -2,7 +2,9 @@ package app.skydive.android
 
 import app.skydive.agent.AgentBackend
 import app.skydive.agent.AgentLoop
+import app.skydive.agent.ClockTask
 import app.skydive.agent.ToolParser
+import app.skydive.core.commands.ClockRequest
 import app.skydive.core.model.GlobalKey
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
@@ -98,8 +100,15 @@ class Session(
             val user = VoiceUser(times.around(voice), show, ::log)
             connection.pill.show("Working on it", ::stop)
             leaveSkydive(connection)
-            val parser = ToolParser { name -> AppCatalog.find(apps, name)?.packageName }
-            user.say(AgentLoop(times.around(backend), connection.phone, user, parser).run(task).message)
+            val clock = ClockRequest.parse(task)
+            val outcome =
+                if (clock != null) {
+                    ClockTask(connection.phone, user).run(clock)
+                } else {
+                    val parser = ToolParser { name -> AppCatalog.find(apps, name)?.packageName }
+                    AgentLoop(times.around(backend), connection.phone, user, parser).run(task)
+                }
+            user.say(outcome.message)
             log(times.summary())
             delay(LAST_WORDS_MS)
         } finally {

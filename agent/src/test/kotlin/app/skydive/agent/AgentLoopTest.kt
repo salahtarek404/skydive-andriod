@@ -327,6 +327,18 @@ class AgentLoopTest {
         }
 
     @Test
+    fun `never turns the clock's dials for a new timer`() =
+        runTest {
+            val clock = "com.sec.android.app.clockpackage"
+            for ((task, taps) in listOf("Set a timer for 12 minutes" to 0, "Delete the 5 minute timer" to 1)) {
+                val phone = FakePhone(clock, listOf(button("03"), button("Start")))
+                val model = ScriptedModel { if (it.results.isEmpty()) listOf(it.tap("Start")) else it.finish() }
+                AgentLoop(model, phone.gated, FakeUser(), ToolParser { APP }).run(task)
+                assertEquals(task, taps, phone.done.size)
+            }
+        }
+
+    @Test
     fun `sets a timer in one step`() =
         runTest {
             val phone =

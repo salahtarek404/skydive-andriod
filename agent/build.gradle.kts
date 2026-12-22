@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":core:commands"))
     api(project(":core:model"))
     api(project(":core:safety"))
     api(libs.coroutines.core)

@@ -1,5 +1,6 @@
 package app.skydive.agent
 
+import app.skydive.core.commands.ClockRequest
 import app.skydive.core.model.PhoneAction
 import app.skydive.core.model.Reading
 import app.skydive.core.model.ScreenSnapshot
@@ -54,6 +55,8 @@ class AgentLoop(
     private var lastSearch: Search? = null
     private var loading = false
     private var unproven = 0
+    private var newTimer = false
+    private var timerSet = false
 
     private class Stop(
         val outcome: Outcome,
@@ -61,6 +64,7 @@ class AgentLoop(
 
     suspend fun run(task: String): Outcome {
         var session: AgentSession? = null
+        newTimer = ClockRequest.startsTimer(task)
         return try {
             // Checked before anything reaches the provider, the task included.
             val first = readable()
@@ -180,12 +184,29 @@ class AgentLoop(
                 isError = true,
             )
         }
+        if (turnsDials(step.action, screen)) {
+            return Done("Not done: the clock's dials start wrong timers. Only set_timer may set one.", isError = true)
+        }
         val done = work(step, screen)
         if (!done.isError) {
+            if (step.action is PhoneAction.SetTimer) timerSet = true
             loading = step.search != null || opens(step.action)
             step.search?.let { lastSearch = Search(it.trim().lowercase(), null) }
         }
         return done
+    }
+
+    /** A new timer is only ever set by its exact length. Turning dials step by step has started wrong ones. */
+    private fun turnsDials(
+        action: PhoneAction,
+        screen: ScreenSnapshot,
+    ): Boolean {
+        if (!newTimer || screen.packageName !in clocks) return false
+        return when (action) {
+            is PhoneAction.Tap -> !timerSet
+            is PhoneAction.OnNode, is PhoneAction.Scroll, is PhoneAction.Swipe, is PhoneAction.TapPoint -> true
+            else -> false
+        }
     }
 
     private suspend fun work(
@@ -286,6 +307,8 @@ class AgentLoop(
     }
 
     private companion object {
+        val clocks =
+            setOf("com.sec.android.app.clockpackage", "com.google.android.deskclock", "com.android.deskclock")
         const val WAIT_MS = 2_000L
         const val LOOKS = 20
         const val LOADS = 6
